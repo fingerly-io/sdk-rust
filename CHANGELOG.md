@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- Names the Android `private_profile` signal: the app runs in a private or
+  secure space of the phone, which is not a clone.
+
 ## 0.5.1
 
 - Names the Android `bootloader_unlocked` signal and its group.
