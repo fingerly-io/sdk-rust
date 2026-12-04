@@ -210,6 +210,9 @@ wire_enum! {
         CustomRootCa = "custom_root_ca",
         /// Group and detector: an Android work profile or secondary user.
         SecondaryUserProfile = "secondary_user_profile",
+        /// Group and detector: an app inside a hidden, separately locked
+        /// Android profile.
+        PrivateProfile = "private_profile",
 
         /// Detector: a datacenter proxy.
         Proxy = "proxy",
