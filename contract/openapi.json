@@ -717,6 +717,7 @@
               "report_incomplete",
               "custom_root_ca",
               "secondary_user_profile",
+              "private_profile",
               "network_anomaly"
             ],
             "type": "string"
@@ -894,7 +895,7 @@
             "type": "string"
           },
           "attest_key_status": {
-            "description": "Native only, present whenever attest was sent: registered (the key was verified, stored and owns the install), valid (an assertion verified against a stored key), rekey_required (the key is unknown or expired), rejected (attestation failed). New values can be added within API v1, so accept values not listed here.",
+            "description": "Native only, present when attest was sent and the key could be checked: registered (the key was verified, stored and owns the install), valid (an assertion verified against a stored key), rekey_required (the key is unknown or expired), rejected (attestation failed). Absent when it could not be checked: keep the key as it is. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "registered",
               "valid",
@@ -1066,6 +1067,7 @@
               "report_incomplete",
               "custom_root_ca",
               "secondary_user_profile",
+              "private_profile",
               "network_anomaly"
             ],
             "type": "string"
@@ -1129,6 +1131,7 @@
               "probe_errors",
               "custom_root_ca",
               "secondary_user_profile",
+              "private_profile",
               "vpn_mobile",
               "jailbreak",
               "simulator",
@@ -1653,6 +1656,7 @@
                 "probe_errors",
                 "custom_root_ca",
                 "secondary_user_profile",
+                "private_profile",
                 "vpn_mobile",
                 "jailbreak",
                 "simulator",
@@ -2202,6 +2206,7 @@
               "report_incomplete",
               "custom_root_ca",
               "secondary_user_profile",
+              "private_profile",
               "network_anomaly"
             ],
             "type": "string"
@@ -2318,6 +2323,7 @@
               "probe_errors",
               "custom_root_ca",
               "secondary_user_profile",
+              "private_profile",
               "vpn_mobile",
               "jailbreak",
               "simulator",

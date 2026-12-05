@@ -70,6 +70,7 @@ fn signal_wire_values() {
             "report_incomplete",
             "custom_root_ca",
             "secondary_user_profile",
+            "private_profile",
             "proxy",
             "datacenter_ip",
             "residential_proxy_low_confidence",
@@ -112,7 +113,7 @@ fn signal_wire_values() {
             "probe_errors",
         ],
     );
-    assert_eq!(Signal::KNOWN.len(), 75);
+    assert_eq!(Signal::KNOWN.len(), 76);
 }
 
 #[test]
