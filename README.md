@@ -214,6 +214,10 @@ and every enum is `#[non_exhaustive]`:
 | `AttestSkippedReason` | `Attestation::attest_skipped` | `NotOffered`, `Unsupported`, `ChallengeUnavailable`, `KeyError`, `Timeout`, `Backoff`, `InstallUnavailable` |
 | `EventState` | `Event::state` | `Pending`, `Enriched`, `Unavailable` |
 | `AnonymityNetwork` | `Event::anonymity_network` | `Tor`, `Relay`, `Vpn`, `Proxy`, `Hosting` |
+| `Browser` | `Event::agent`, a `String` that names apps, crawlers, AI agents and tools too, so keep a default branch. Compare with `Browser::Chrome.as_str()` | `Brave`, `Chrome`, `DuckDuckGo`, `Edge`, `Firefox`, `Opera`, `Safari`, `SamsungInternet`, `Vivaldi`, `YandexBrowser` |
+| `OperatingSystem` | `Event::os` | `Android`, `ChromeOs`, `Ios`, `Linux`, `MacOs`, `Windows` |
+| `DeviceKind` | `Event::device_kind` | `Desktop`, `Mobile`, `Tablet`, `Server` |
+| `SdkPlatform` | `Event::sdk_platform`, `EventDocumentSdk::platform` | `Web`, `Ios`, `Android`, `ReactNativeIos`, `ReactNativeAndroid`, `FlutterIos`, `FlutterAndroid`, `LynxIos`, `LynxAndroid` |
 | `VisitorKind` | `Event::visitor_kind`, `EventListParams::kind`, `AgentAnswer::visitor_kind` | `Human`, `AiBot`, `Automation`, `SearchCrawler`, and `Unknown` (only in an agent sightings answer: a request the server could not use) |
 | `AiPurpose` | `AiAgent::purpose`, `EventListParams::ai_purpose` | `Training`, `Search`, `UserFetch`, `Agent` |
 | `AiRuntime` | `AiAgent::runtime` | `ProviderCloud`, `HostedBrowser`, `UserDevice` |
@@ -222,6 +226,9 @@ and every enum is `#[non_exhaustive]`:
 | `Environment` | `Event::environment` | `Production`, `Staging`, `Development` |
 | `RiskPlatform` | `Event::platform`, `EventRiskReport::platform` | `Web`, `Ios`, `Android` |
 | `RiskSource` | `EventRiskReport::source` | `Key`, `Organization`, `Default` |
+| `RefusalReason` | `reason` in the data of an `identification.refused` webhook | `ExpiredKey`, `RevokedKey`, `OriginNotAllowed`, `SecretKeyInApp`, `AppNotConfigured`, `AppNotAllowed`, `OrganizationSuspended`, `BillingBlocked`, `NoCredit`, `RateLimited` |
+| `RateLimitScope` | `ApiError::rate_limit_scope()`, a string, and `scope` in the data of an `identification.refused` webhook | `Key`, `Organization`, `OrganizationNonproduction`, `OrganizationReserve`, `ProjectShare`, `Address`, `Daily` |
+| `BillingStatus` | `previous_status` and `current_status` in the data of a `billing.status_changed` webhook | `Free`, `Active`, `PastDue`, `Blocked` |
 | `VerifyReason` | `Verification::reason` | `Ok`, `NotFound`, `TooOld`, `TagMismatch`, `Unidentifiable`, `Unscored`, `AlreadyConsumed` |
 | `WebhookEventType` | `WebhookEvent::event_type` | `IdentificationCompleted`, `IdentificationRefused`, `VisitorSuspect`, `BillingStatusChanged`, `UsageDailySettled`, `Test` |
 | `WebhookEnvironment` | `WebhookEvent::environment` | `Live`, `Test` |
@@ -449,7 +456,7 @@ Webhook verification needs neither an HTTP stack nor an async runtime, so
 `default-features = false` leaves a build that pulls in neither:
 
 ```toml
-fingerly = { version = "0.5", default-features = false }
+fingerly = { version = "0.6", default-features = false }
 ```
 
 ## First-party proxy (same-origin)
@@ -467,7 +474,7 @@ serves through `hyper_util`:
 
 ```toml
 [dependencies]
-fingerly = "0.5"
+fingerly = "0.6"
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 ```
@@ -553,7 +560,7 @@ its body read yourself, because `timeout` only starts once `handle` is called.
 | No origin and no platform | `400` (`missing_origin`), rejected locally. `x-fingerly-origin` is never synthesized from `Host`, `Referer` or the request URL. |
 | Body size | Bodies over 1 MiB get `413`. |
 | Forwarded upstream | Alongside verified proxy metadata (`x-fingerly-host` included), only `content-type`, `x-api-key`, `user-agent`, `idempotency-key`, `sec-fetch-*`, `sec-ch-ua-*` and the Web Bot Auth `signature`, `signature-input` and `signature-agent` (each dropped when over 4096 bytes). Customer cookies and authorization headers never are. |
-| Proxy identity | The proxy reports itself upstream as `rust/0.5.3`, which the dashboard shows per proxy. |
+| Proxy identity | The proxy reports itself upstream as `rust/0.6.0`, which the dashboard shows per proxy. |
 | Relayed back | Only `Content-Type`, `X-Request-Id`, `RateLimit-Limit`, `RateLimit-Remaining` and `Retry-After`, plus `Cache-Control: no-store`, so nothing on the response names Fingerly. |
 | Deadline | One deadline, `timeout` (5 seconds by default), covers reading the browser's body and the whole upstream exchange, so a trickling answer cannot stretch it. |
 | Deadline passes during the upstream call | `504` |

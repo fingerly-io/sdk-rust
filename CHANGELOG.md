@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0
+
+- Names every fixed value that had no constant yet: `Browser`,
+  `OperatingSystem`, `SdkPlatform`, `RefusalReason`, `RateLimitScope`,
+  `BillingStatus` and `DeviceKind`.
+- An event's agent names apps, crawlers, AI agents and tools as well as
+  browsers, so it stays a string: compare it with the browser constants and let
+  any other name through.
+- Breaking: `Event::os`, `Event::device_kind`, `Event::sdk_platform` and
+  `EventDocumentSdk::platform` are enums. Comparing with a string literal is
+  unchanged.
+- The documentation of `Event::agent` and `Event::os` gave names in the wrong
+  case; they are `Chrome` and `Windows`.
+
 ## 0.5.3
 
 - Names the `private_recurrence` signal, in the `incognito_mode` group: private
