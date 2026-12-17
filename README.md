@@ -214,7 +214,7 @@ and every enum is `#[non_exhaustive]`:
 | `AttestSkippedReason` | `Attestation::attest_skipped` | `NotOffered`, `Unsupported`, `ChallengeUnavailable`, `KeyError`, `Timeout`, `Backoff`, `InstallUnavailable` |
 | `EventState` | `Event::state` | `Pending`, `Enriched`, `Unavailable` |
 | `AnonymityNetwork` | `Event::anonymity_network` | `Tor`, `Relay`, `Vpn`, `Proxy`, `Hosting` |
-| `Browser` | `Event::agent`, a `String` that names apps, crawlers, AI agents and tools too, so keep a default branch. Compare with `Browser::Chrome.as_str()` | `Brave`, `Chrome`, `DuckDuckGo`, `Edge`, `Firefox`, `Opera`, `Safari`, `SamsungInternet`, `Vivaldi`, `YandexBrowser` |
+| `Browser` | `Event::agent`, a `String` that names apps, crawlers, AI agents and tools too, so keep a default branch. Compare with `Browser::Chrome.as_str()` | `Brave`, `Chrome`, `DuckDuckGo`, `Edge`, `Firefox`, `Opera`, `Safari`, `SamsungInternet`, `TorBrowser`, `Vivaldi`, `YandexBrowser` |
 | `OperatingSystem` | `Event::os` | `Android`, `ChromeOs`, `Ios`, `Linux`, `MacOs`, `Windows` |
 | `DeviceKind` | `Event::device_kind` | `Desktop`, `Mobile`, `Tablet`, `Server` |
 | `SdkPlatform` | `Event::sdk_platform`, `EventDocumentSdk::platform` | `Web`, `Ios`, `Android`, `ReactNativeIos`, `ReactNativeAndroid`, `FlutterIos`, `FlutterAndroid`, `LynxIos`, `LynxAndroid` |

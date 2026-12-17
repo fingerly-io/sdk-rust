@@ -540,7 +540,7 @@ wire_enum! {
         DuckDuckGo = "DuckDuckGo",
         /// Edge.
         Edge = "Edge",
-        /// Firefox. Tor Browser presents itself as Firefox.
+        /// Firefox, and Tor Browser on Android, which presents itself as Firefox.
         Firefox = "Firefox",
         /// Opera.
         Opera = "Opera",
@@ -548,6 +548,8 @@ wire_enum! {
         Safari = "Safari",
         /// Samsung Internet.
         SamsungInternet = "Samsung Internet",
+        /// Tor Browser. Its version is that of the Firefox it is built on.
+        TorBrowser = "Tor Browser",
         /// Vivaldi, when its user lets it name itself.
         Vivaldi = "Vivaldi",
         /// Yandex Browser.

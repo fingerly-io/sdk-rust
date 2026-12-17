@@ -168,6 +168,7 @@ fn other_wire_values() {
             "Opera",
             "Safari",
             "Samsung Internet",
+            "Tor Browser",
             "Vivaldi",
             "Yandex Browser",
         ],
