@@ -502,9 +502,11 @@
       "EventRowOut": {
         "properties": {
           "agent": {
+            "description": "What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here",
             "type": "string"
           },
           "agent_version": {
+            "description": "The browser's major version",
             "type": "string"
           },
           "ai": {
@@ -574,6 +576,15 @@
             "type": "string"
           },
           "os": {
+            "description": "The operating system, without a release. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "Android",
+              "ChromeOS",
+              "iOS",
+              "Linux",
+              "macOS",
+              "Windows"
+            ],
             "type": "string"
           },
           "platform": {
@@ -597,6 +608,7 @@
             "type": "string"
           },
           "sdk_platform": {
+            "description": "The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios or flutter-android",
             "type": "string"
           },
           "sdk_version": {
@@ -1806,9 +1818,11 @@
       "SDKEventOut": {
         "properties": {
           "agent": {
+            "description": "What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here",
             "type": "string"
           },
           "agent_version": {
+            "description": "The browser's major version",
             "type": "string"
           },
           "ai": {
@@ -1893,6 +1907,15 @@
             "type": "string"
           },
           "os": {
+            "description": "The operating system, without a release. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "Android",
+              "ChromeOS",
+              "iOS",
+              "Linux",
+              "macOS",
+              "Windows"
+            ],
             "type": "string"
           },
           "platform": {
@@ -1916,6 +1939,7 @@
             "type": "string"
           },
           "sdk_platform": {
+            "description": "The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios or flutter-android",
             "type": "string"
           },
           "sdk_version": {

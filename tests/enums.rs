@@ -3,9 +3,10 @@
 
 use fingerly::{
     AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult, AnonymityNetwork,
-    AttestSkippedReason, AttestationState, AttestationStatus, Confidence, Environment, EventState,
-    EventTrigger, RiskPlatform, RiskSource, Signal, SuspectLevel, VisitorKind, WebhookEnvironment,
-    WebhookEvent, WebhookEventType,
+    AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus, Browser, Confidence,
+    DeviceKind, Environment, EventState, EventTrigger, OperatingSystem, RateLimitScope,
+    RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal, SuspectLevel, VisitorKind,
+    WebhookEnvironment, WebhookEvent, WebhookEventType,
 };
 
 /// Every known variant's wire value, in declaration order, and each one
@@ -155,6 +156,74 @@ fn other_wire_values() {
     assert_wire(
         Environment::KNOWN,
         &["production", "staging", "development"],
+    );
+    assert_wire(
+        Browser::KNOWN,
+        &[
+            "Brave",
+            "Chrome",
+            "DuckDuckGo",
+            "Edge",
+            "Firefox",
+            "Opera",
+            "Safari",
+            "Samsung Internet",
+            "Vivaldi",
+            "Yandex Browser",
+        ],
+    );
+    assert_wire(
+        OperatingSystem::KNOWN,
+        &["Android", "ChromeOS", "iOS", "Linux", "macOS", "Windows"],
+    );
+    assert_wire(
+        SdkPlatform::KNOWN,
+        &[
+            "web",
+            "ios",
+            "android",
+            "react-native-ios",
+            "react-native-android",
+            "flutter-ios",
+            "flutter-android",
+            "lynx-ios",
+            "lynx-android",
+        ],
+    );
+    assert_wire(
+        DeviceKind::KNOWN,
+        &["desktop", "mobile", "tablet", "server"],
+    );
+    assert_wire(
+        RefusalReason::KNOWN,
+        &[
+            "expired_key",
+            "revoked_key",
+            "origin_not_allowed",
+            "secret_key_in_app",
+            "app_not_configured",
+            "app_not_allowed",
+            "organization_suspended",
+            "billing_blocked",
+            "no_credit",
+            "rate_limited",
+        ],
+    );
+    assert_wire(
+        RateLimitScope::KNOWN,
+        &[
+            "key",
+            "organization",
+            "organization_nonproduction",
+            "organization_reserve",
+            "project_share",
+            "address",
+            "daily",
+        ],
+    );
+    assert_wire(
+        BillingStatus::KNOWN,
+        &["free", "active", "past_due", "blocked"],
     );
     assert_wire(RiskPlatform::KNOWN, &["web", "ios", "android"]);
     assert_wire(RiskSource::KNOWN, &["key", "organization", "default"]);

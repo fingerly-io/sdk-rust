@@ -527,6 +527,162 @@ wire_enum! {
 }
 
 wire_enum! {
+    /// The browsers [`Event::agent`](crate::Event::agent) can name. That
+    /// field also names apps, crawlers, AI agents and tools, so it is not a
+    /// closed set: compare with these and let any other value through.
+    pub enum Browser {
+        /// Brave.
+        Brave = "Brave",
+        /// Chrome, and a browser that names itself nowhere, such as Vivaldi
+        /// by default.
+        Chrome = "Chrome",
+        /// DuckDuckGo.
+        DuckDuckGo = "DuckDuckGo",
+        /// Edge.
+        Edge = "Edge",
+        /// Firefox. Tor Browser presents itself as Firefox.
+        Firefox = "Firefox",
+        /// Opera.
+        Opera = "Opera",
+        /// Safari.
+        Safari = "Safari",
+        /// Samsung Internet.
+        SamsungInternet = "Samsung Internet",
+        /// Vivaldi, when its user lets it name itself.
+        Vivaldi = "Vivaldi",
+        /// Yandex Browser.
+        YandexBrowser = "Yandex Browser",
+    }
+}
+
+wire_enum! {
+    /// The operating systems [`Event::os`](crate::Event::os) can name,
+    /// without a release.
+    pub enum OperatingSystem {
+        /// Android.
+        Android = "Android",
+        /// ChromeOS.
+        ChromeOs = "ChromeOS",
+        /// iOS and iPadOS.
+        Ios = "iOS",
+        /// Linux.
+        Linux = "Linux",
+        /// macOS. An iPad asking for desktop sites also says macOS.
+        MacOs = "macOS",
+        /// Windows.
+        Windows = "Windows",
+    }
+}
+
+wire_enum! {
+    /// The SDKs [`Event::sdk_platform`](crate::Event::sdk_platform) can name.
+    /// It is finer than the scoring profile in
+    /// [`Event::platform`](crate::Event::platform): a Flutter app on iOS is
+    /// scored as iOS.
+    pub enum SdkPlatform {
+        /// The browser SDK, and the framework packages built on it.
+        Web = "web",
+        /// The iOS SDK.
+        Ios = "ios",
+        /// The Android SDK.
+        Android = "android",
+        /// React Native on iOS.
+        ReactNativeIos = "react-native-ios",
+        /// React Native on Android.
+        ReactNativeAndroid = "react-native-android",
+        /// Flutter on iOS.
+        FlutterIos = "flutter-ios",
+        /// Flutter on Android.
+        FlutterAndroid = "flutter-android",
+        /// Lynx on iOS.
+        LynxIos = "lynx-ios",
+        /// Lynx on Android.
+        LynxAndroid = "lynx-android",
+    }
+}
+
+wire_enum! {
+    /// What the fingerprint was taken on:
+    /// [`Event::device_kind`](crate::Event::device_kind).
+    pub enum DeviceKind {
+        /// A desktop or laptop.
+        Desktop = "desktop",
+        /// A phone.
+        Mobile = "mobile",
+        /// A tablet.
+        Tablet = "tablet",
+        /// A client with no device at all.
+        Server = "server",
+    }
+}
+
+wire_enum! {
+    /// Why identify requests were refused: the `reason` of an
+    /// `identification.refused` webhook.
+    pub enum RefusalReason {
+        /// The key has expired.
+        ExpiredKey = "expired_key",
+        /// The key was revoked.
+        RevokedKey = "revoked_key",
+        /// The site is not among the key's allowed origins.
+        OriginNotAllowed = "origin_not_allowed",
+        /// A secret key was sent from a mobile app.
+        SecretKeyInApp = "secret_key_in_app",
+        /// The production key names no app for the platform.
+        AppNotConfigured = "app_not_configured",
+        /// The app is not among the key's allowed apps.
+        AppNotAllowed = "app_not_allowed",
+        /// The organization is suspended or closed.
+        OrganizationSuspended = "organization_suspended",
+        /// Billing is blocked.
+        BillingBlocked = "billing_blocked",
+        /// The organization is out of credit.
+        NoCredit = "no_credit",
+        /// A rate limit was exceeded; `scope` says which.
+        RateLimited = "rate_limited",
+    }
+}
+
+wire_enum! {
+    /// Which limit refused a request:
+    /// [`ApiError::rate_limit_scope`](crate::ApiError::rate_limit_scope), and
+    /// the `scope` of an `identification.refused` webhook for `rate_limited`.
+    pub enum RateLimitScope {
+        /// The key's own limit.
+        Key = "key",
+        /// The organization's limit.
+        Organization = "organization",
+        /// The organization's limit on staging and development traffic
+        /// together.
+        OrganizationNonproduction = "organization_nonproduction",
+        /// The share of the organization's limit that is kept for production.
+        OrganizationReserve = "organization_reserve",
+        /// The project's share of the organization's limit.
+        ProjectShare = "project_share",
+        /// One visitor address sending too fast with a public key.
+        Address = "address",
+        /// The organization's daily allowance, renewed at the next UTC day.
+        /// Only agent sightings have one.
+        Daily = "daily",
+    }
+}
+
+wire_enum! {
+    /// An organization's billing status: `previous_status` and
+    /// `current_status` of a `billing.status_changed` webhook.
+    pub enum BillingStatus {
+        /// No payment method on file. Traffic is paid from credit.
+        Free = "free",
+        /// A payment method is on file.
+        Active = "active",
+        /// A payment failed. Traffic is still accepted.
+        PastDue = "past_due",
+        /// Identify requests are refused.
+        Blocked = "blocked",
+    }
+}
+
+wire_enum! {
     /// The type of a webhook delivery.
     pub enum WebhookEventType {
         /// `identification.completed`.

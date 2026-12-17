@@ -9,8 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::enums::{
     AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult, AnonymityNetwork,
-    AttestSkippedReason, AttestationState, AttestationStatus, Confidence, Environment, EventState,
-    RiskPlatform, RiskSource, Signal, SuspectLevel, VisitorKind,
+    AttestSkippedReason, AttestationState, AttestationStatus, Confidence, DeviceKind, Environment,
+    EventState, OperatingSystem, RiskPlatform, RiskSource, SdkPlatform, Signal, SuspectLevel,
+    VisitorKind,
 };
 
 /// How an AI agent's claimed identity was checked, and what that found.
@@ -157,7 +158,7 @@ pub struct Attestation {
 pub struct EventDocumentSdk {
     /// Client SDK platform identifier.
     #[serde(default)]
-    pub platform: String,
+    pub platform: SdkPlatform,
     /// Client SDK version string.
     #[serde(default)]
     pub version: String,
@@ -272,8 +273,8 @@ pub struct Event {
     /// `react-native-ios` reports itself as such and is scored as
     /// [`RiskPlatform::Ios`].
     pub platform: RiskPlatform,
-    /// What the SDK called itself.
-    pub sdk_platform: String,
+    /// The SDK that sent the report.
+    pub sdk_platform: SdkPlatform,
     /// The SDK build that submitted the identification.
     pub sdk_version: String,
 
@@ -311,18 +312,21 @@ pub struct Event {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anonymity_network: Option<AnonymityNetwork>,
 
-    /// The browser or app family, such as `chrome`.
+    /// The browser, by the name [`Browser`](crate::Browser) lists, such as
+    /// `Chrome`. It also names apps, crawlers, AI agents and tools, so it is
+    /// an open string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
-    /// Its major version, as far as the agent admits to one.
+    /// The browser's major version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_version: Option<String>,
-    /// The operating system family, such as `windows` or `ios`.
+    /// The operating system without a release, such as
+    /// [`OperatingSystem::Windows`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub os: Option<String>,
-    /// `desktop`, `mobile`, `tablet` or similar.
+    pub os: Option<OperatingSystem>,
+    /// What the fingerprint was taken on, such as [`DeviceKind::Mobile`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub device_kind: Option<String>,
+    pub device_kind: Option<DeviceKind>,
     /// What sort of client made the request, such as [`VisitorKind::Human`]
     /// or [`VisitorKind::AiBot`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
