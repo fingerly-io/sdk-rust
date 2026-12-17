@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3
+
+- Names the `private_recurrence` signal, in the `incognito_mode` group: private
+  visits that look alike keep coming back more often than usual.
+
 ## 0.5.2
 
 - Names the Android `private_profile` signal: the app runs in a private or
