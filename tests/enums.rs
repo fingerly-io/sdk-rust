@@ -109,11 +109,12 @@ fn signal_wire_values() {
             "web_ticket_missing",
             "web_ticket_invalid",
             "incognito",
+            "private_recurrence",
             "attestation_downgrade",
             "probe_errors",
         ],
     );
-    assert_eq!(Signal::KNOWN.len(), 76);
+    assert_eq!(Signal::KNOWN.len(), 77);
 }
 
 #[test]

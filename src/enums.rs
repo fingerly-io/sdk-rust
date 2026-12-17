@@ -292,6 +292,8 @@ wire_enum! {
         WebTicketInvalid = "web_ticket_invalid",
         /// Detector: a private browsing window.
         Incognito = "incognito",
+        /// Detector: one of many private visits that look alike.
+        PrivateRecurrence = "private_recurrence",
         /// Detector: an unproven native report naming an install an attested
         /// key owns.
         AttestationDowngrade = "attestation_downgrade",

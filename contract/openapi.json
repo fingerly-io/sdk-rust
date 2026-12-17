@@ -829,6 +829,17 @@
             ],
             "type": "string"
           },
+          "clock": {
+            "description": "Web only, with continuity device: at most 40 pairs of numbers the SDK measures while the page is open. Used for this answer and not stored. Malformed readings are ignored",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
           "consent": {
             "description": "The SDK's consent state; must be granted, or the request is refused with consent_required",
             "enum": [
@@ -837,7 +848,11 @@
             "type": "string"
           },
           "continuity": {
-            "description": "Web only: session asks for next_seal with an identified answer, which the page keeps for the life of its tab and sends back as seal. Omitted, no seal is issued and the page keeps nothing",
+            "description": "Web only: session asks for next_seal with an identified answer, which the page keeps for the life of its tab and sends back as seal. device also asks for next_mark, which the page keeps in its storage and sends back as mark; browsers it does not apply to are answered as with session. Omitted, neither is issued and the page keeps nothing",
+            "type": "string"
+          },
+          "mark": {
+            "description": "Web only, with continuity device: the next_mark this browser last received. Bound to the project and the page origin. One that does not verify is ignored",
             "type": "string"
           },
           "op": {
@@ -868,6 +883,25 @@
           "ticket_pow": {
             "description": "Web only, next to a ticket whose answer carried pow_bits: the smallest decimal nonce n, from 0 up, such that SHA-256(ticket || ':' || n) starts with at least pow_bits zero bits",
             "type": "string"
+          },
+          "touch": {
+            "description": "Web only, with continuity device: one whole number the SDK measures while the page is open. Used for this answer and not stored with the event. One that cannot be used is ignored",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "uptime": {
+            "description": "Web only, with continuity device: at most 8 triples of numbers the SDK measures. Used for this answer and not stored with the event. Malformed readings are ignored",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
           },
           "v": {
             "description": "Wire envelope version. Must equal 3.",
@@ -922,6 +956,10 @@
               }
             ],
             "description": "Fresh attestation challenge ticket and dynamic offer flags for the next native submission"
+          },
+          "next_mark": {
+            "description": "Web only, when the report asked for continuity device: the device mark to keep and send as mark from now on. Absent when the mark the report carried stays valid",
+            "type": "string"
           },
           "next_seal": {
             "anyOf": [
@@ -1076,6 +1114,7 @@
             "description": "New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "incognito",
+              "private_recurrence",
               "tampering",
               "antidetect_browser",
               "automation",
@@ -1179,6 +1218,17 @@
             ],
             "type": "string"
           },
+          "clock": {
+            "description": "Web only, with continuity device: at most 40 pairs of numbers the SDK measures while the page is open. Used for this answer and not stored. Malformed readings are ignored",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
           "consent": {
             "description": "The SDK's consent state; must be granted, or the request is refused with consent_required",
             "enum": [
@@ -1187,7 +1237,11 @@
             "type": "string"
           },
           "continuity": {
-            "description": "Web only: session asks for next_seal with an identified answer, which the page keeps for the life of its tab and sends back as seal. Omitted, no seal is issued and the page keeps nothing",
+            "description": "Web only: session asks for next_seal with an identified answer, which the page keeps for the life of its tab and sends back as seal. device also asks for next_mark, which the page keeps in its storage and sends back as mark; browsers it does not apply to are answered as with session. Omitted, neither is issued and the page keeps nothing",
+            "type": "string"
+          },
+          "mark": {
+            "description": "Web only, with continuity device: the next_mark this browser last received. Bound to the project and the page origin. One that does not verify is ignored",
             "type": "string"
           },
           "op": {
@@ -1218,6 +1272,25 @@
           "ticket_pow": {
             "description": "Web only: the proof of work for a ticket whose answer carried pow_bits",
             "type": "string"
+          },
+          "touch": {
+            "description": "Web only, with continuity device: one whole number the SDK measures while the page is open. Used for this answer and not stored with the event. One that cannot be used is ignored",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "uptime": {
+            "description": "Web only, with continuity device: at most 8 triples of numbers the SDK measures. Used for this answer and not stored with the event. Malformed readings are ignored",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
           },
           "v": {
             "description": "Wire envelope version. Must equal 3.",
@@ -1601,6 +1674,7 @@
             "items": {
               "enum": [
                 "incognito",
+                "private_recurrence",
                 "tampering",
                 "antidetect_browser",
                 "automation",
@@ -2268,6 +2342,7 @@
             "description": "New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "incognito",
+              "private_recurrence",
               "tampering",
               "antidetect_browser",
               "automation",
