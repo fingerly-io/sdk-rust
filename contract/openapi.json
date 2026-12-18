@@ -43,7 +43,8 @@
               "omgili",
               "imagesiftbot",
               "ai2bot",
-              "browserbase"
+              "browserbase",
+              "anchor-browser"
             ],
             "type": "string"
           },
@@ -71,7 +72,8 @@
               "webz-io",
               "imagesift",
               "allen-institute-for-ai",
-              "browserbase"
+              "browserbase",
+              "anchor-browser"
             ],
             "type": "string"
           },
@@ -3293,7 +3295,8 @@
                 "omgili",
                 "imagesiftbot",
                 "ai2bot",
-                "browserbase"
+                "browserbase",
+                "anchor-browser"
               ],
               "type": "string"
             }
@@ -3321,7 +3324,8 @@
                 "webz-io",
                 "imagesift",
                 "allen-institute-for-ai",
-                "browserbase"
+                "browserbase",
+                "anchor-browser"
               ],
               "type": "string"
             }

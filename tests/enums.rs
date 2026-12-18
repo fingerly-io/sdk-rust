@@ -285,6 +285,7 @@ fn other_wire_values() {
             "imagesiftbot",
             "ai2bot",
             "browserbase",
+            "anchor-browser",
         ],
     );
     assert_wire(
@@ -308,6 +309,7 @@ fn other_wire_values() {
             "imagesift",
             "allen-institute-for-ai",
             "browserbase",
+            "anchor-browser",
         ],
     );
     assert_wire(

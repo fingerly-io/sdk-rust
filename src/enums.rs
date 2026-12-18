@@ -529,6 +529,9 @@ wire_enum! {
         /// Browserbase, a cloud browser platform driving a browser on a
         /// person's behalf.
         Browserbase = "browserbase",
+        /// Anchor Browser, a cloud browser platform driving a browser on a
+        /// person's behalf.
+        AnchorBrowser = "anchor-browser",
     }
 }
 
@@ -578,6 +581,8 @@ wire_enum! {
         AllenInstituteForAi = "allen-institute-for-ai",
         /// Browserbase.
         Browserbase = "browserbase",
+        /// Anchor Browser.
+        AnchorBrowser = "anchor-browser",
     }
 }
 
