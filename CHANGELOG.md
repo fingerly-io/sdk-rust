@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.0
+
+- Names every AI agent and operator by a fixed identifier: `AiAgentId` (such
+  as `AiAgentId::ChatgptAgent`) and `AiProvider` (such as
+  `AiProvider::Openai`).
+- `AiAgent::id` is the agent's identifier and `AiAgent::provider_name` the
+  operator's display name. Compare `id` and `provider`; `name` and
+  `provider_name` are display text. `id` names a claim, so a decision to let
+  an agent in also checks that `verification.result` is
+  `AiVerificationResult::Pass`.
+- Breaking: `AiAgent::provider` is an `Option<AiProvider>` holding the
+  operator's identifier, such as `openai`, not its name. `id` and `provider`
+  are `None` for an agent that did not name itself.
+- Added `EventListParams::ai_agent`. Breaking: `EventListParams::ai_provider`
+  takes an `AiProvider`.
+
 ## 0.6.0
 
 - Names every fixed value that had no constant yet: `Browser`,
