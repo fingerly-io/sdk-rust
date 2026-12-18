@@ -2,11 +2,11 @@
 //! every customer's comparisons are keyed on them.
 
 use fingerly::{
-    AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult, AnonymityNetwork,
-    AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus, Browser, Confidence,
-    DeviceKind, Environment, EventState, EventTrigger, OperatingSystem, RateLimitScope,
-    RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal, SuspectLevel, VisitorKind,
-    WebhookEnvironment, WebhookEvent, WebhookEventType,
+    AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult,
+    AnonymityNetwork, AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus,
+    Browser, Confidence, DeviceKind, Environment, EventState, EventTrigger, OperatingSystem,
+    RateLimitScope, RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal, SuspectLevel,
+    VisitorKind, WebhookEnvironment, WebhookEvent, WebhookEventType,
 };
 
 /// Every known variant's wire value, in declaration order, and each one
@@ -247,6 +247,68 @@ fn other_wire_values() {
     assert_wire(
         AiPurpose::KNOWN,
         &["training", "search", "user_fetch", "agent"],
+    );
+    assert_wire(
+        AiAgentId::KNOWN,
+        &[
+            "gptbot",
+            "oai-searchbot",
+            "chatgpt-user",
+            "chatgpt-agent",
+            "claude-agent",
+            "claude-user",
+            "claude-searchbot",
+            "claudebot",
+            "claude-web",
+            "anthropic-ai",
+            "google-agent",
+            "google-notebooklm",
+            "gemini-deep-research",
+            "google-cloudvertexbot",
+            "perplexity-user",
+            "perplexitybot",
+            "meta-externalfetcher",
+            "meta-externalagent",
+            "meta-webindexer",
+            "amzn-user",
+            "amzn-searchbot",
+            "amazonbot",
+            "mistralai-user",
+            "duckassistbot",
+            "bytespider",
+            "ccbot",
+            "youbot",
+            "diffbot",
+            "cohere-ai",
+            "timpibot",
+            "omgili",
+            "imagesiftbot",
+            "ai2bot",
+            "browserbase",
+        ],
+    );
+    assert_wire(
+        AiProvider::KNOWN,
+        &[
+            "openai",
+            "anthropic",
+            "google",
+            "perplexity",
+            "meta",
+            "amazon",
+            "mistral-ai",
+            "duckduckgo",
+            "bytedance",
+            "common-crawl",
+            "you-com",
+            "diffbot",
+            "cohere",
+            "timpi",
+            "webz-io",
+            "imagesift",
+            "allen-institute-for-ai",
+            "browserbase",
+        ],
     );
     assert_wire(
         AiRuntime::KNOWN,

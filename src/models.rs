@@ -8,10 +8,10 @@
 use serde::{Deserialize, Serialize};
 
 use crate::enums::{
-    AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult, AnonymityNetwork,
-    AttestSkippedReason, AttestationState, AttestationStatus, Confidence, DeviceKind, Environment,
-    EventState, OperatingSystem, RiskPlatform, RiskSource, SdkPlatform, Signal, SuspectLevel,
-    VisitorKind,
+    AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult,
+    AnonymityNetwork, AttestSkippedReason, AttestationState, AttestationStatus, Confidence,
+    DeviceKind, Environment, EventState, OperatingSystem, RiskPlatform, RiskSource, SdkPlatform,
+    Signal, SuspectLevel, VisitorKind,
 };
 
 /// How an AI agent's claimed identity was checked, and what that found.
@@ -40,15 +40,33 @@ pub struct AiVerification {
 /// [`AiVerificationMethod::None`] (the operator publishes nothing to check
 /// against, or it could not be checked; the name is then only the client's
 /// claim).
+///
+/// Code compares [`id`](Self::id) and [`provider`](Self::provider) with the
+/// [`AiAgentId`] and [`AiProvider`] constants; [`name`](Self::name) and
+/// [`provider_name`](Self::provider_name) are display text that can change.
+/// `id` names a claim, so a decision to let an agent in also checks that
+/// [`verification`](Self::verification) has result
+/// [`AiVerificationResult::Pass`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct AiAgent {
-    /// The agent as its operator names it, such as `ChatGPT-User`.
+    /// The agent's fixed identifier, such as [`AiAgentId::ChatgptAgent`]: the
+    /// value to compare. Present when [`declared`](Self::declared) is true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<AiAgentId>,
+    /// The agent's name as its operator writes it, such as `ChatGPT agent`.
+    /// Display text: compare [`id`](Self::id) instead.
     #[serde(default)]
     pub name: String,
-    /// The company that operates it, such as `OpenAI`. An open string.
+    /// The fixed identifier of the company that operates it, such as
+    /// [`AiProvider::Openai`]: the value to compare. Present when
+    /// [`declared`](Self::declared) is true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<AiProvider>,
+    /// The company's name as it writes it, such as `OpenAI`. Display text:
+    /// compare [`provider`](Self::provider) instead.
     #[serde(default)]
-    pub provider: String,
+    pub provider_name: String,
     /// What the operator says the traffic is for.
     #[serde(default)]
     pub purpose: AiPurpose,

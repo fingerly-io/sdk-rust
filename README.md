@@ -219,6 +219,8 @@ and every enum is `#[non_exhaustive]`:
 | `DeviceKind` | `Event::device_kind` | `Desktop`, `Mobile`, `Tablet`, `Server` |
 | `SdkPlatform` | `Event::sdk_platform`, `EventDocumentSdk::platform` | `Web`, `Ios`, `Android`, `ReactNativeIos`, `ReactNativeAndroid`, `FlutterIos`, `FlutterAndroid`, `LynxIos`, `LynxAndroid` |
 | `VisitorKind` | `Event::visitor_kind`, `EventListParams::kind`, `AgentAnswer::visitor_kind` | `Human`, `AiBot`, `Automation`, `SearchCrawler`, and `Unknown` (only in an agent sightings answer: a request the server could not use) |
+| `AiAgentId` | `AiAgent::id`, `EventListParams::ai_agent` | `Gptbot`, `OaiSearchbot`, `ChatgptUser`, `ChatgptAgent`, `ClaudeAgent`, `ClaudeUser`, `ClaudeSearchbot`, `Claudebot`, `ClaudeWeb`, `AnthropicAi`, `GoogleAgent`, `GoogleNotebooklm`, `GeminiDeepResearch`, `GoogleCloudvertexbot`, `PerplexityUser`, `Perplexitybot`, `MetaExternalfetcher`, `MetaExternalagent`, `MetaWebindexer`, `AmznUser`, `AmznSearchbot`, `Amazonbot`, `MistralaiUser`, `Duckassistbot`, `Bytespider`, `Ccbot`, `Youbot`, `Diffbot`, `CohereAi`, `Timpibot`, `Omgili`, `Imagesiftbot`, `Ai2bot`, `Browserbase` |
+| `AiProvider` | `AiAgent::provider`, `EventListParams::ai_provider` | `Openai`, `Anthropic`, `Google`, `Perplexity`, `Meta`, `Amazon`, `MistralAi`, `Duckduckgo`, `Bytedance`, `CommonCrawl`, `YouCom`, `Diffbot`, `Cohere`, `Timpi`, `WebzIo`, `Imagesift`, `AllenInstituteForAi`, `Browserbase` |
 | `AiPurpose` | `AiAgent::purpose`, `EventListParams::ai_purpose` | `Training`, `Search`, `UserFetch`, `Agent` |
 | `AiRuntime` | `AiAgent::runtime` | `ProviderCloud`, `HostedBrowser`, `UserDevice` |
 | `AiVerificationMethod` | `AiVerification::method` | `Signature`, `IpList`, `ReverseDns`, `None` |
@@ -241,10 +243,15 @@ device owns).
 string. It is `None` when the server is older than projects.
 
 `Event::visitor_kind` says what sort of client made the request. When it is
-`VisitorKind::AiBot`, `Event::ai` is an `AiAgent` naming the agent: `name` and
-`provider` (open strings, such as `ChatGPT-User` and `OpenAI`), `purpose`,
-`runtime`, `declared`, and `verification` with its `method` and `result`. On
-every other event `ai` is `None`. The agent is named by a Web Bot Auth
+`VisitorKind::AiBot`, `Event::ai` is an `AiAgent` naming the agent: `id` and
+`provider` (fixed identifiers, such as `AiAgentId::ChatgptAgent` and
+`AiProvider::Openai`, present when `declared` is true), `name` and
+`provider_name` (display text, such as `ChatGPT agent` and `OpenAI`),
+`purpose`, `runtime`, `declared`, and `verification` with its `method` and
+`result`. On every other event `ai` is `None`. Code compares `id` and
+`provider`, never `name`, `provider_name` or `Event::agent`, which can change.
+`id` names a claim, so a decision to let an agent in also checks that
+`verification.result` is `AiVerificationResult::Pass`. The agent is named by a Web Bot Auth
 signature when the request carried one, otherwise by its user agent.
 `verification` says how far that was checked:
 `AiVerificationMethod::Signature` (the operator's published key signed the
@@ -254,24 +261,30 @@ operator's published ranges), with result `AiVerificationResult::Pass`,
 `AiVerificationResult::NotAttempted` with method `AiVerificationMethod::None`
 (the operator publishes nothing to check against, or it could not be checked;
 the name is then only the client's claim). Only clients that run the browser
-SDK produce events, so a crawler that does not run JavaScript never appears. `EventListParams` narrows a listing by `kind`,
-`ai_provider` (exact and case sensitive, as events name it) and `ai_purpose`,
-next to `visitor` and `level`:
+SDK produce events, so a crawler that does not run JavaScript never appears.
+`EventListParams` narrows a listing by `kind`, `ai_agent` (an `AiAgentId`),
+`ai_provider` (an `AiProvider`) and `ai_purpose`, next to `visitor` and
+`level`:
 
 ```rust
-use fingerly::{AiPurpose, EventListParams, VisitorKind};
+use fingerly::{AiAgentId, AiVerificationResult, EventListParams, VisitorKind};
 
 let page = fingerly
     .events()
     .list(
         EventListParams::new()
             .kind(VisitorKind::AiBot)
-            .ai_purpose(AiPurpose::UserFetch),
+            .ai_agent(AiAgentId::ChatgptAgent),
     )
     .await?;
 for event in &page.rows {
     if let Some(ai) = &event.ai {
-        println!("{} {}", ai.provider, ai.name);
+        if ai.id == Some(AiAgentId::ChatgptAgent)
+            && ai.verification.result == AiVerificationResult::Pass
+        {
+            // OpenAI's agent, verified.
+            println!("{} by {}", ai.name, ai.provider_name);
+        }
     }
 }
 ```

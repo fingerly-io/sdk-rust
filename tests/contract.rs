@@ -14,9 +14,9 @@ use std::time::Duration;
 
 use common::{Canned, TestServer, SECRET_KEY};
 use fingerly::{
-    AgentSighting, AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult,
-    AttestSkippedReason, Attestation, AttestationState, AttestationStatus, Error, Event,
-    EventListParams, Fingerly, Signal, VisitorKind, WebhookVerifier,
+    AgentSighting, AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod,
+    AiVerificationResult, AttestSkippedReason, Attestation, AttestationState, AttestationStatus,
+    Error, Event, EventListParams, Fingerly, Signal, VisitorKind, WebhookVerifier,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -188,8 +188,10 @@ async fn reads_the_ai_agent_fixture() {
 
     assert_eq!(event.visitor_kind, Some(VisitorKind::AiBot));
     let ai = event.ai.expect("an ai_bot event names its agent");
+    assert_eq!(ai.id, Some(AiAgentId::ChatgptUser));
     assert_eq!(ai.name, "ChatGPT-User");
-    assert_eq!(ai.provider, "OpenAI");
+    assert_eq!(ai.provider, Some(AiProvider::Openai));
+    assert_eq!(ai.provider_name, "OpenAI");
     assert_eq!(ai.purpose, AiPurpose::UserFetch);
     assert_eq!(ai.runtime, AiRuntime::ProviderCloud);
     assert!(ai.declared);
@@ -219,6 +221,8 @@ async fn reads_the_agent_sightings_fixture() {
     assert_eq!(gptbot.visitor_kind, VisitorKind::AiBot);
     assert_eq!(gptbot.agent.as_deref(), Some("GPTBot"));
     let ai = gptbot.ai.as_ref().unwrap();
+    assert_eq!(ai.id, Some(AiAgentId::Gptbot));
+    assert_eq!(ai.provider, Some(AiProvider::Openai));
     assert_eq!(ai.purpose, AiPurpose::Training);
     assert_eq!(ai.verification.method, AiVerificationMethod::IpList);
     assert_eq!(ai.verification.result, AiVerificationResult::Pass);
@@ -229,6 +233,8 @@ async fn reads_the_agent_sightings_fixture() {
 
     assert_eq!(agent.ttl, 0);
     let ai = agent.ai.as_ref().unwrap();
+    assert_eq!(ai.id, Some(AiAgentId::ChatgptAgent));
+    assert_eq!(ai.name, "ChatGPT agent");
     assert_eq!(ai.purpose, AiPurpose::Agent);
     assert_eq!(ai.verification.method, AiVerificationMethod::Signature);
 
@@ -252,6 +258,8 @@ async fn an_event_that_is_not_an_ai_agent_has_no_ai() {
 async fn ai_agent_values_a_newer_server_adds_still_decode() {
     let mut fixture = response_fixture("ai_agent");
     fixture.body["visitor_kind"] = "kind_from_the_future".into();
+    fixture.body["ai"]["id"] = "agent-from-the-future".into();
+    fixture.body["ai"]["provider"] = "provider-from-the-future".into();
     fixture.body["ai"]["purpose"] = "purpose_from_the_future".into();
     fixture.body["ai"]["runtime"] = "runtime_from_the_future".into();
     fixture.body["ai"]["verification"]["method"] = "method_from_the_future".into();
@@ -265,12 +273,85 @@ async fn ai_agent_values_a_newer_server_adds_still_decode() {
     );
     let ai = event.ai.expect("ai decodes");
     assert_eq!(
+        ai.id,
+        Some(AiAgentId::Other("agent-from-the-future".into()))
+    );
+    assert_eq!(
+        ai.provider,
+        Some(AiProvider::Other("provider-from-the-future".into()))
+    );
+    assert_eq!(
         ai.purpose,
         AiPurpose::Other("purpose_from_the_future".into())
     );
     assert_eq!(ai.runtime, "runtime_from_the_future");
     assert!(!ai.verification.method.is_known());
     assert_eq!(ai.verification.result, "result_from_the_future");
+}
+
+/// An agent that did not name itself carries no identifiers, only display
+/// text.
+#[tokio::test]
+async fn an_undeclared_ai_agent_has_no_id_or_provider() {
+    let mut fixture = response_fixture("ai_agent");
+    let ai = fixture.body["ai"].as_object_mut().unwrap();
+    ai.remove("id");
+    ai.remove("provider");
+    ai.insert("declared".into(), false.into());
+    ai.insert("runtime".into(), "user_device".into());
+    let server = serving(&fixture).await;
+    let event = client(&server).events().get("req_1").await.unwrap();
+
+    let ai = event.ai.expect("ai decodes");
+    assert!(!ai.declared);
+    assert_eq!(ai.id, None);
+    assert_eq!(ai.provider, None);
+    assert_eq!(ai.name, "ChatGPT-User");
+    assert_eq!(ai.provider_name, "OpenAI");
+    assert_eq!(ai.runtime, AiRuntime::UserDevice);
+    let json = serde_json::to_value(&ai).unwrap();
+    assert!(json.get("id").is_none() && json.get("provider").is_none());
+}
+
+/// The agent and provider constants are exactly the closed sets the contract
+/// declares, in the same order, on the `ai` object and on the events list's
+/// filters.
+#[test]
+fn ai_agent_constants_match_the_contract() {
+    let raw = std::fs::read(contract_dir().join("openapi.json")).expect("read openapi.json");
+    let openapi: serde_json::Value = serde_json::from_slice(&raw).expect("decode openapi.json");
+    let enum_of = |value: &serde_json::Value| -> Vec<String> {
+        value["enum"]
+            .as_array()
+            .expect("an enum")
+            .iter()
+            .map(|v| v.as_str().expect("a string").to_owned())
+            .collect()
+    };
+    let agents: Vec<String> = AiAgentId::KNOWN
+        .iter()
+        .map(|v| v.as_str().to_owned())
+        .collect();
+    let providers: Vec<String> = AiProvider::KNOWN
+        .iter()
+        .map(|v| v.as_str().to_owned())
+        .collect();
+
+    let props = &openapi["components"]["schemas"]["AIAgentOut"]["properties"];
+    assert_eq!(enum_of(&props["id"]), agents);
+    assert_eq!(enum_of(&props["provider"]), providers);
+
+    let params = openapi["paths"]["/api/v1/events"]["get"]["parameters"]
+        .as_array()
+        .expect("events list parameters");
+    let param = |name: &str| {
+        params
+            .iter()
+            .find(|p| p["name"] == name)
+            .unwrap_or_else(|| panic!("the events list takes no {name}"))
+    };
+    assert_eq!(enum_of(&param("ai_agent")["schema"]), agents);
+    assert_eq!(enum_of(&param("ai_provider")["schema"]), providers);
 }
 
 #[tokio::test]

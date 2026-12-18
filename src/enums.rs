@@ -450,6 +450,138 @@ wire_enum! {
 }
 
 wire_enum! {
+    /// An AI agent's fixed identifier, the value of
+    /// [`AiAgent::id`](crate::AiAgent::id) and of the events list's
+    /// [`ai_agent`](crate::EventListParams::ai_agent) filter.
+    ///
+    /// Compare this, never the agent's name, which is display text and can
+    /// change. It names a claim: before letting an agent in, also check that
+    /// [`AiVerification::result`](crate::AiVerification::result) is
+    /// [`AiVerificationResult::Pass`].
+    pub enum AiAgentId {
+        /// OpenAI's GPTBot, collecting content to train models.
+        Gptbot = "gptbot",
+        /// OpenAI's OAI-SearchBot, indexing for its search product.
+        OaiSearchbot = "oai-searchbot",
+        /// OpenAI's ChatGPT-User, reading a page a person asked for.
+        ChatgptUser = "chatgpt-user",
+        /// OpenAI's ChatGPT agent, driving a browser on a person's behalf.
+        ChatgptAgent = "chatgpt-agent",
+        /// Anthropic's Claude-Agent, driving a browser on a person's behalf.
+        ClaudeAgent = "claude-agent",
+        /// Anthropic's Claude-User, reading a page a person asked for.
+        ClaudeUser = "claude-user",
+        /// Anthropic's Claude-SearchBot, indexing for search.
+        ClaudeSearchbot = "claude-searchbot",
+        /// Anthropic's ClaudeBot, collecting content to train models.
+        Claudebot = "claudebot",
+        /// Anthropic's retired Claude-Web token.
+        ClaudeWeb = "claude-web",
+        /// Anthropic's retired Anthropic-AI token.
+        AnthropicAi = "anthropic-ai",
+        /// Google's Google-Agent, driving a browser on a person's behalf.
+        GoogleAgent = "google-agent",
+        /// Google's Google-NotebookLM, reading a page a person asked for.
+        GoogleNotebooklm = "google-notebooklm",
+        /// Google's Gemini-Deep-Research, reading a page a person asked for.
+        GeminiDeepResearch = "gemini-deep-research",
+        /// Google's Google-CloudVertexBot, indexing for an AI product.
+        GoogleCloudvertexbot = "google-cloudvertexbot",
+        /// Perplexity's Perplexity-User, reading a page a person asked for.
+        PerplexityUser = "perplexity-user",
+        /// Perplexity's PerplexityBot, indexing for search.
+        Perplexitybot = "perplexitybot",
+        /// Meta's Meta-ExternalFetcher, reading a page a person asked for.
+        MetaExternalfetcher = "meta-externalfetcher",
+        /// Meta's Meta-ExternalAgent, collecting content to train models.
+        MetaExternalagent = "meta-externalagent",
+        /// Meta's Meta-WebIndexer, indexing for search.
+        MetaWebindexer = "meta-webindexer",
+        /// Amazon's Amzn-User, reading a page a person asked for.
+        AmznUser = "amzn-user",
+        /// Amazon's Amzn-SearchBot, indexing for search.
+        AmznSearchbot = "amzn-searchbot",
+        /// Amazon's Amazonbot, collecting content to train models.
+        Amazonbot = "amazonbot",
+        /// Mistral AI's MistralAI-User, reading a page a person asked for.
+        MistralaiUser = "mistralai-user",
+        /// DuckDuckGo's DuckAssistBot, indexing for its AI answers.
+        Duckassistbot = "duckassistbot",
+        /// ByteDance's Bytespider, collecting content to train models.
+        Bytespider = "bytespider",
+        /// Common Crawl's CCBot, collecting content to train models.
+        Ccbot = "ccbot",
+        /// You.com's YouBot, indexing for search.
+        Youbot = "youbot",
+        /// Diffbot, collecting content to train models.
+        Diffbot = "diffbot",
+        /// Cohere's Cohere-AI, collecting content to train models.
+        CohereAi = "cohere-ai",
+        /// Timpi's Timpibot, collecting content to train models.
+        Timpibot = "timpibot",
+        /// Webz.io's Omgili, collecting content to train models.
+        Omgili = "omgili",
+        /// ImageSift's ImagesiftBot, collecting content to train models.
+        Imagesiftbot = "imagesiftbot",
+        /// The Allen Institute for AI's AI2Bot, collecting content to train
+        /// models.
+        Ai2bot = "ai2bot",
+        /// Browserbase, a cloud browser platform driving a browser on a
+        /// person's behalf.
+        Browserbase = "browserbase",
+    }
+}
+
+wire_enum! {
+    /// The fixed identifier of the company that operates an AI agent, the
+    /// value of [`AiAgent::provider`](crate::AiAgent::provider) and of the
+    /// events list's [`ai_provider`](crate::EventListParams::ai_provider)
+    /// filter.
+    ///
+    /// Compare this, never
+    /// [`AiAgent::provider_name`](crate::AiAgent::provider_name), which is
+    /// display text.
+    pub enum AiProvider {
+        /// OpenAI.
+        Openai = "openai",
+        /// Anthropic.
+        Anthropic = "anthropic",
+        /// Google.
+        Google = "google",
+        /// Perplexity.
+        Perplexity = "perplexity",
+        /// Meta.
+        Meta = "meta",
+        /// Amazon.
+        Amazon = "amazon",
+        /// Mistral AI.
+        MistralAi = "mistral-ai",
+        /// DuckDuckGo.
+        Duckduckgo = "duckduckgo",
+        /// ByteDance.
+        Bytedance = "bytedance",
+        /// Common Crawl.
+        CommonCrawl = "common-crawl",
+        /// You.com.
+        YouCom = "you-com",
+        /// Diffbot.
+        Diffbot = "diffbot",
+        /// Cohere.
+        Cohere = "cohere",
+        /// Timpi.
+        Timpi = "timpi",
+        /// Webz.io.
+        WebzIo = "webz-io",
+        /// ImageSift.
+        Imagesift = "imagesift",
+        /// The Allen Institute for AI.
+        AllenInstituteForAi = "allen-institute-for-ai",
+        /// Browserbase.
+        Browserbase = "browserbase",
+    }
+}
+
+wire_enum! {
     /// Where an AI agent runs.
     pub enum AiRuntime {
         /// The operator's own infrastructure.

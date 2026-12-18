@@ -5,7 +5,7 @@ use std::sync::Arc;
 use percent_encoding::{utf8_percent_encode, AsciiSet, CONTROLS};
 use serde::Deserialize;
 
-use crate::enums::{AiPurpose, SuspectLevel, VisitorKind};
+use crate::enums::{AiAgentId, AiProvider, AiPurpose, SuspectLevel, VisitorKind};
 use crate::errors::{Error, Result};
 use crate::models::{Event, EventPage};
 use crate::transport::Transport;
@@ -47,7 +47,8 @@ pub struct EventListParams {
     visitor: Option<String>,
     level: Option<SuspectLevel>,
     kind: Option<VisitorKind>,
-    ai_provider: Option<String>,
+    ai_agent: Option<AiAgentId>,
+    ai_provider: Option<AiProvider>,
     ai_purpose: Option<AiPurpose>,
 }
 
@@ -121,10 +122,19 @@ impl EventListParams {
         self
     }
 
-    /// Restrict the listing to one AI agent operator, exactly as events name
-    /// it (case sensitive), such as `OpenAI`.
-    pub fn ai_provider(mut self, value: impl Into<String>) -> Self {
-        self.ai_provider = Some(value.into());
+    /// Restrict the listing to one AI agent, by its identifier, such as
+    /// [`AiAgentId::ChatgptAgent`]. A value the server does not know is
+    /// refused.
+    pub fn ai_agent(mut self, value: AiAgentId) -> Self {
+        self.ai_agent = Some(value);
+        self
+    }
+
+    /// Restrict the listing to the AI agents of one operator, by its provider
+    /// identifier, such as [`AiProvider::Openai`]. A value the server does not
+    /// know is refused.
+    pub fn ai_provider(mut self, value: AiProvider) -> Self {
+        self.ai_provider = Some(value);
         self
     }
 
@@ -159,8 +169,11 @@ impl EventListParams {
         if let Some(kind) = &self.kind {
             pairs.append_pair("kind", kind.as_str());
         }
+        if let Some(agent) = &self.ai_agent {
+            pairs.append_pair("ai_agent", agent.as_str());
+        }
         if let Some(provider) = &self.ai_provider {
-            pairs.append_pair("ai_provider", provider);
+            pairs.append_pair("ai_provider", provider.as_str());
         }
         if let Some(purpose) = &self.ai_purpose {
             pairs.append_pair("ai_purpose", purpose.as_str());

@@ -7,12 +7,76 @@
             "description": "True when the agent named itself, in its user agent or a signature",
             "type": "boolean"
           },
+          "id": {
+            "description": "The agent's fixed identifier, such as gptbot or chatgpt-agent: the value to compare against, through your SDK's AI agent constants. Present when declared is true. It names a claim: check verification.result before trusting it. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "gptbot",
+              "oai-searchbot",
+              "chatgpt-user",
+              "chatgpt-agent",
+              "claude-agent",
+              "claude-user",
+              "claude-searchbot",
+              "claudebot",
+              "claude-web",
+              "anthropic-ai",
+              "google-agent",
+              "google-notebooklm",
+              "gemini-deep-research",
+              "google-cloudvertexbot",
+              "perplexity-user",
+              "perplexitybot",
+              "meta-externalfetcher",
+              "meta-externalagent",
+              "meta-webindexer",
+              "amzn-user",
+              "amzn-searchbot",
+              "amazonbot",
+              "mistralai-user",
+              "duckassistbot",
+              "bytespider",
+              "ccbot",
+              "youbot",
+              "diffbot",
+              "cohere-ai",
+              "timpibot",
+              "omgili",
+              "imagesiftbot",
+              "ai2bot",
+              "browserbase"
+            ],
+            "type": "string"
+          },
           "name": {
-            "description": "The agent as its operator names it, such as GPTBot or Claude-User",
+            "description": "The agent's name as its operator writes it, such as GPTBot or ChatGPT agent. Display text that can change: compare id instead",
             "type": "string"
           },
           "provider": {
-            "description": "The company that operates the agent, such as OpenAI, Anthropic or Google",
+            "description": "The fixed identifier of the company that operates the agent, such as openai, anthropic or google. Present when declared is true. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "openai",
+              "anthropic",
+              "google",
+              "perplexity",
+              "meta",
+              "amazon",
+              "mistral-ai",
+              "duckduckgo",
+              "bytedance",
+              "common-crawl",
+              "you-com",
+              "diffbot",
+              "cohere",
+              "timpi",
+              "webz-io",
+              "imagesift",
+              "allen-institute-for-ai",
+              "browserbase"
+            ],
+            "type": "string"
+          },
+          "provider_name": {
+            "description": "The company's name as it writes it, such as OpenAI. Display text: compare provider instead",
             "type": "string"
           },
           "purpose": {
@@ -42,7 +106,7 @@
         "required": [
           "declared",
           "name",
-          "provider",
+          "provider_name",
           "purpose",
           "runtime",
           "verification"
@@ -3191,10 +3255,74 @@
             }
           },
           {
-            "description": "An AI agent's operator, exactly as events name it, such as OpenAI",
+            "description": "An AI agent's identifier, such as chatgpt-agent or gptbot",
+            "in": "query",
+            "name": "ai_agent",
+            "schema": {
+              "enum": [
+                "gptbot",
+                "oai-searchbot",
+                "chatgpt-user",
+                "chatgpt-agent",
+                "claude-agent",
+                "claude-user",
+                "claude-searchbot",
+                "claudebot",
+                "claude-web",
+                "anthropic-ai",
+                "google-agent",
+                "google-notebooklm",
+                "gemini-deep-research",
+                "google-cloudvertexbot",
+                "perplexity-user",
+                "perplexitybot",
+                "meta-externalfetcher",
+                "meta-externalagent",
+                "meta-webindexer",
+                "amzn-user",
+                "amzn-searchbot",
+                "amazonbot",
+                "mistralai-user",
+                "duckassistbot",
+                "bytespider",
+                "ccbot",
+                "youbot",
+                "diffbot",
+                "cohere-ai",
+                "timpibot",
+                "omgili",
+                "imagesiftbot",
+                "ai2bot",
+                "browserbase"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "An AI agent's provider identifier, such as openai or anthropic",
             "in": "query",
             "name": "ai_provider",
             "schema": {
+              "enum": [
+                "openai",
+                "anthropic",
+                "google",
+                "perplexity",
+                "meta",
+                "amazon",
+                "mistral-ai",
+                "duckduckgo",
+                "bytedance",
+                "common-crawl",
+                "you-com",
+                "diffbot",
+                "cohere",
+                "timpi",
+                "webz-io",
+                "imagesift",
+                "allen-institute-for-ai",
+                "browserbase"
+              ],
               "type": "string"
             }
           },
