@@ -4,7 +4,7 @@
       "AIAgentOut": {
         "properties": {
           "declared": {
-            "description": "True when the agent named itself, in its user agent or a signature",
+            "description": "True when the agent named itself",
             "type": "boolean"
           },
           "id": {
@@ -116,7 +116,7 @@
       "AIVerificationOut": {
         "properties": {
           "method": {
-            "description": "signature (a signed request), ip_list (the operator's published address ranges), reverse_dns (a reverse lookup confirmed forward) or none. New values can be added within API v1, so accept values not listed here.",
+            "description": "Which check confirmed the claim: signature, ip_list, reverse_dns, or none when it could not be confirmed. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "signature",
               "ip_list",
@@ -198,10 +198,10 @@
                 "type": "null"
               }
             ],
-            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked"
+            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed"
           },
           "ttl": {
-            "description": "Seconds this answer may be reused for the exact same user agent, address and Signature-Agent; 0 for a signed request, which is checked every time, and for a request the server could not use",
+            "description": "Seconds this answer may be reused for the exact same user agent, address and Signature-Agent; 0 for a request carrying Signature and Signature-Input, and for a request the server could not use",
             "format": "int64",
             "type": "integer"
           },
@@ -582,7 +582,7 @@
                 "type": "null"
               }
             ],
-            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked"
+            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed"
           },
           "anonymity_network": {
             "description": "New values can be added within API v1, so accept values not listed here.",
@@ -998,7 +998,7 @@
                 "type": "null"
               }
             ],
-            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked. Only answered to a secret key called directly"
+            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed. Only answered to a secret key called directly"
           },
           "attest_key_id": {
             "description": "Native only, present whenever attest was sent: the key_id the server evaluated, copied from attest.key_id",
@@ -1898,7 +1898,7 @@
                 "type": "null"
               }
             ],
-            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and how far its claim was checked"
+            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed"
           },
           "anonymity_network": {
             "description": "New values can be added within API v1, so accept values not listed here.",
@@ -3014,7 +3014,7 @@
   "paths": {
     "/api/v1/agents/sightings": {
       "post": {
-        "description": "Reports up to 200 requests your server served, as raw input, and answers what sent each one: `visitor_kind`, the agent's name and, for an AI agent, the `ai` object with how its claim was checked. AI crawlers and fetchers that never run a page's JavaScript are seen only this way.\n\nFree, and never part of the identification count. Each answer carries a `ttl`: the seconds it may be reused for the exact same user agent, address and Signature-Agent, so a server SDK reports a repeat request as a `count` on its next call rather than asking again. A signed request has a `ttl` of 0. When `rules_version` changes, drop every remembered answer.\n\nCalls are limited per key and per server address, and items per organization per day; a refused call answers `429` with `Retry-After` and `Fingerly-RateLimit-Scope`, and a server SDK then treats its requests as unchecked and serves them as usual.",
+        "description": "Reports up to 200 requests your server served, as raw input, and answers what sent each one: `visitor_kind`, the agent's name and, for an AI agent, the `ai` object with whether its claim was confirmed. AI crawlers and fetchers that never run a page's JavaScript are seen only this way.\n\nFree, and never part of the identification count. Each answer carries a `ttl`: the seconds it may be reused for the exact same user agent, address and Signature-Agent, so a server SDK reports a repeat request as a `count` on its next call rather than asking again. A request carrying Signature and Signature-Input has a `ttl` of 0. When `rules_version` changes, drop every remembered answer.\n\nCalls are limited per key and per server address, and items per organization per day; a refused call answers `429` with `Retry-After` and `Fingerly-RateLimit-Scope`, and a server SDK then treats its requests as unchecked and serves them as usual.",
         "operationId": "reportRequestsYourServerServed",
         "requestBody": {
           "content": {

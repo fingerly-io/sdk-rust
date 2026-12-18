@@ -134,7 +134,7 @@ wire_enum! {
     /// [`Signal::VpnPublic`]. Some names, such as [`Signal::DeviceFarm`], are
     /// both.
     pub enum Signal {
-        /// Group and detector: a published Tor exit node.
+        /// Group and detector: a Tor exit node.
         Tor = "tor",
         /// Group: a datacenter proxy.
         DatacenterProxy = "datacenter_proxy",
