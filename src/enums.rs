@@ -281,8 +281,8 @@ wire_enum! {
         /// Detector: a client that says it is not a browser, or a known bad
         /// crawler.
         BadBot = "bad_bot",
-        /// Detector: a client that names a known AI agent and arrives from
-        /// outside the addresses that agent's operator publishes.
+        /// Detector: a client that names a known AI agent but did not come
+        /// from that agent's operator.
         AiSpoofed = "ai_spoofed",
         /// Detector: a browser report with no `Sec-Fetch-*` headers.
         FetchMetadataMissing = "fetch_metadata_missing",
@@ -594,27 +594,27 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// How an AI agent's claimed identity was checked.
+    /// Which check confirmed an AI agent's claimed identity.
     pub enum AiVerificationMethod {
-        /// A signed request.
+        /// The `signature` check.
         Signature = "signature",
-        /// The operator's published address ranges.
+        /// The `ip_list` check.
         IpList = "ip_list",
-        /// A reverse lookup confirmed forward.
+        /// The `reverse_dns` check.
         ReverseDns = "reverse_dns",
-        /// Not checked.
+        /// None: the claim could not be confirmed.
         None = "none",
     }
 }
 
 wire_enum! {
-    /// What checking an AI agent's claimed identity found.
+    /// Whether an AI agent's claimed identity was confirmed.
     pub enum AiVerificationResult {
-        /// The claim held.
+        /// Confirmed to come from the operator it names.
         Pass = "pass",
-        /// It was checked and did not hold.
+        /// The name is borrowed: the request did not come from that operator.
         Fail = "fail",
-        /// No check was made.
+        /// It could not be confirmed; the name is only the client's claim.
         NotAttempted = "not_attempted",
     }
 }

@@ -14,32 +14,29 @@ use crate::enums::{
     Signal, SuspectLevel, VisitorKind,
 };
 
-/// How an AI agent's claimed identity was checked, and what that found.
+/// Whether an AI agent's claimed identity was confirmed, and by which check.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct AiVerification {
-    /// How the claim was checked, such as [`AiVerificationMethod::None`].
+    /// Which check confirmed the claim, such as [`AiVerificationMethod::None`].
     #[serde(default)]
     pub method: AiVerificationMethod,
-    /// What the check found, such as [`AiVerificationResult::NotAttempted`].
+    /// Whether the claim was confirmed, such as
+    /// [`AiVerificationResult::NotAttempted`].
     #[serde(default)]
     pub result: AiVerificationResult,
 }
 
 /// The AI agent behind an [`VisitorKind::AiBot`] event: who operates it, what
-/// its traffic is for and how far its claim was checked.
+/// its traffic is for and whether its claim was confirmed.
 ///
-/// The agent is named by a Web Bot Auth signature when the request carried
-/// one, otherwise by its user agent. [`verification`](Self::verification) says
-/// how far that was checked: [`AiVerificationMethod::Signature`] (the
-/// operator's published key signed the request) or
-/// [`AiVerificationMethod::IpList`] (the address is inside the operator's
-/// published ranges), with result [`AiVerificationResult::Pass`],
-/// [`AiVerificationResult::Fail`] (the name was borrowed), or
-/// [`AiVerificationResult::NotAttempted`] with method
-/// [`AiVerificationMethod::None`] (the operator publishes nothing to check
-/// against, or it could not be checked; the name is then only the client's
-/// claim).
+/// The [`verification`](Self::verification) result is
+/// [`AiVerificationResult::Pass`] (confirmed to come from the operator it
+/// names), [`AiVerificationResult::Fail`] (the name is borrowed: the request
+/// did not come from that operator) or [`AiVerificationResult::NotAttempted`]
+/// with method [`AiVerificationMethod::None`] (it could not be confirmed; the
+/// name is only the client's claim). Its method names which check confirmed
+/// it.
 ///
 /// Code compares [`id`](Self::id) and [`provider`](Self::provider) with the
 /// [`AiAgentId`] and [`AiProvider`] constants; [`name`](Self::name) and
@@ -73,10 +70,10 @@ pub struct AiAgent {
     /// Where the agent runs.
     #[serde(default)]
     pub runtime: AiRuntime,
-    /// Whether the agent named itself, in its user agent or a signature.
+    /// True when the agent named itself.
     #[serde(default)]
     pub declared: bool,
-    /// How the claimed identity was checked, and what that found.
+    /// Whether the claimed identity was confirmed, and by which check.
     #[serde(default)]
     pub verification: AiVerification,
 }
@@ -350,9 +347,8 @@ pub struct Event {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visitor_kind: Option<VisitorKind>,
     /// The AI agent, present only when [`Event::visitor_kind`] is
-    /// [`VisitorKind::AiBot`]. The agent is named by a Web Bot Auth signature
-    /// when the request carried one, otherwise by its user agent; see
-    /// [`AiAgent::verification`] for how far that was checked.
+    /// [`VisitorKind::AiBot`]; see [`AiAgent::verification`] for whether its
+    /// claim was confirmed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<AiAgent>,
 
@@ -483,13 +479,13 @@ pub struct AgentSighting {
     /// The request method; the server reads a missing one as `GET`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
-    /// The Web Bot Auth `Signature` header. At most 4096 bytes.
+    /// The `Signature` header. At most 4096 bytes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
-    /// The Web Bot Auth `Signature-Input` header. At most 4096 bytes.
+    /// The `Signature-Input` header. At most 4096 bytes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub signature_input: Option<String>,
-    /// The Web Bot Auth `Signature-Agent` header. At most 4096 bytes.
+    /// The `Signature-Agent` header. At most 4096 bytes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub signature_agent: Option<String>,
     /// How many times this exact request was served since it was last
@@ -551,8 +547,8 @@ impl AgentSighting {
 #[non_exhaustive]
 pub struct AgentAnswer {
     /// Seconds this answer may be reused for the exact same user agent,
-    /// address and `Signature-Agent`; 0 for a signed request, which is checked
-    /// every time.
+    /// address and `Signature-Agent`; 0 for a request carrying `Signature`
+    /// and `Signature-Input`.
     #[serde(default)]
     pub ttl: i64,
     /// What sort of client sent the request, such as [`VisitorKind::AiBot`].
@@ -566,7 +562,7 @@ pub struct AgentAnswer {
     pub agent: Option<String>,
     /// The AI agent, present when [`visitor_kind`](Self::visitor_kind) is
     /// [`VisitorKind::AiBot`]: who operates it, what its traffic is for, and
-    /// how far its claim was checked.
+    /// whether its claim was confirmed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<AiAgent>,
 }

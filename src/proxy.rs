@@ -64,12 +64,12 @@ const CLIENT_METADATA_HEADERS: [&str; 6] = [
     "sec-ch-ua-platform",
 ];
 
-/// Web Bot Auth headers an AI agent's browser signs the request with,
+/// The `Signature`, `Signature-Input` and `Signature-Agent` headers,
 /// forwarded when present and at most [`MAX_SIGNATURE_HEADER_BYTES`]. The API
 /// ignores a longer one, so it is dropped here rather than refused.
 pub(crate) const SIGNATURE_HEADERS: [&str; 3] = ["signature", "signature-input", "signature-agent"];
 
-/// The longest Web Bot Auth header value forwarded, in bytes.
+/// The longest `Signature` header value forwarded, in bytes.
 const MAX_SIGNATURE_HEADER_BYTES: usize = 4096;
 
 /// Exact lowercase native and multi-platform bridge identifiers accepted on
@@ -132,7 +132,7 @@ fn non_empty_header(headers: &http::HeaderMap, name: &str) -> Option<HeaderValue
     Some(value.clone())
 }
 
-/// A Web Bot Auth header, its repeated lines joined into the one structured
+/// A `Signature` header, its repeated lines joined into the one structured
 /// field list they form (RFC 9110), when non-empty and within the cap.
 pub(crate) fn signature_header(headers: &http::HeaderMap, name: &str) -> Option<HeaderValue> {
     let mut joined = Vec::new();

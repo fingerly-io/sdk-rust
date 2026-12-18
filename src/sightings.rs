@@ -33,7 +33,7 @@ use crate::proxy::{resolve_client_ip, signature_header, ClientIpFn};
 use crate::transport::{ANSWER_BROKE_OFF, HUNG_UP_AFTER_SENDING};
 
 /// The longest user agent or method reported, in bytes as sent: a request
-/// with a longer one is not reported. A longer `Host` or Web Bot Auth header
+/// with a longer one is not reported. A longer `Host` or `Signature` header
 /// is left out.
 const MAX_HEADER_BYTES: usize = 4096;
 /// A flush sends at most this many items.
@@ -569,9 +569,8 @@ impl Inner {
         }
         // No real host name or method comes near 4096 bytes. Bounding them
         // bounds every item, so a batch always fits the API's 1 MiB body
-        // limit: one item past it would be refused with its whole batch. The
-        // `Host` serves only to check a signature, so a longer one is left
-        // out, as a longer Web Bot Auth header is.
+        // limit: one item past it would be refused with its whole batch. A
+        // longer `Host` is left out, as a longer `Signature` header is.
         let method = parts.method.as_str().to_owned();
         if method.len() > MAX_HEADER_BYTES {
             return None;
@@ -592,7 +591,7 @@ impl Inner {
             return None;
         };
         let client_ip = canonical_ip(address);
-        // A Web Bot Auth header over 4096 bytes is left out, and then counts
+        // A `Signature` header over 4096 bytes is left out, and then counts
         // as absent for the key too, so the key matches what is sent. The
         // limit applies to the text sent, after U+FFFD replaces each byte that
         // is not UTF-8: up to three times the bytes received, which the API
@@ -1015,8 +1014,9 @@ impl AgentSightings {
     /// What the server said about this exact request (its user agent,
     /// address and `Signature-Agent`), or [`AgentLookup::Unknown`].
     ///
-    /// It answers from memory and never waits on the network. A signed
-    /// request is checked every time, so it is always unknown here.
+    /// It answers from memory and never waits on the network. A request
+    /// carrying `Signature` and `Signature-Input` is never remembered, so it
+    /// is always unknown here.
     ///
     /// It copies the request's head to hand `client_ip` its parts. Behind
     /// [`layer`](Self::layer), read the [`AgentLookup`] from the request's

@@ -251,16 +251,14 @@ string. It is `None` when the server is older than projects.
 `result`. On every other event `ai` is `None`. Code compares `id` and
 `provider`, never `name`, `provider_name` or `Event::agent`, which can change.
 `id` names a claim, so a decision to let an agent in also checks that
-`verification.result` is `AiVerificationResult::Pass`. The agent is named by a Web Bot Auth
-signature when the request carried one, otherwise by its user agent.
-`verification` says how far that was checked:
-`AiVerificationMethod::Signature` (the operator's published key signed the
-request) or `AiVerificationMethod::IpList` (the address is inside the
-operator's published ranges), with result `AiVerificationResult::Pass`,
-`AiVerificationResult::Fail` (the name was borrowed), or
+`verification.result` is `AiVerificationResult::Pass`.
+The result is `AiVerificationResult::Pass` (confirmed to come from
+the operator it names), `AiVerificationResult::Fail` (the name is borrowed:
+the request did not come from that operator) or
 `AiVerificationResult::NotAttempted` with method `AiVerificationMethod::None`
-(the operator publishes nothing to check against, or it could not be checked;
-the name is then only the client's claim). Only clients that run the browser
+(it could not be confirmed; the name is only the client's claim).
+`verification.method` names which check confirmed it, such as
+`AiVerificationMethod::Signature` or `AiVerificationMethod::IpList`. Only clients that run the browser
 SDK produce events, so a crawler that does not run JavaScript never appears.
 `EventListParams` narrows a listing by `kind`, `ai_agent` (an `AiAgentId`),
 `ai_provider` (an `AiProvider`) and `ai_purpose`, next to `visitor` and
@@ -572,7 +570,7 @@ its body read yourself, because `timeout` only starts once `handle` is called.
 | One channel | When `Origin` is present it is sent as `x-fingerly-origin` and the platform header is not sent, as on a direct call to the API. |
 | No origin and no platform | `400` (`missing_origin`), rejected locally. `x-fingerly-origin` is never synthesized from `Host`, `Referer` or the request URL. |
 | Body size | Bodies over 1 MiB get `413`. |
-| Forwarded upstream | Alongside verified proxy metadata (`x-fingerly-host` included), only `content-type`, `x-api-key`, `user-agent`, `idempotency-key`, `sec-fetch-*`, `sec-ch-ua-*` and the Web Bot Auth `signature`, `signature-input` and `signature-agent` (each dropped when over 4096 bytes). Customer cookies and authorization headers never are. |
+| Forwarded upstream | Alongside verified proxy metadata (`x-fingerly-host` included), only `content-type`, `x-api-key`, `user-agent`, `idempotency-key`, `sec-fetch-*`, `sec-ch-ua-*` and `signature`, `signature-input` and `signature-agent` (each dropped when over 4096 bytes). Customer cookies and authorization headers never are. |
 | Proxy identity | The proxy reports itself upstream as `rust/0.6.0`, which the dashboard shows per proxy. |
 | Relayed back | Only `Content-Type`, `X-Request-Id`, `RateLimit-Limit`, `RateLimit-Remaining` and `Retry-After`, plus `Cache-Control: no-store`, so nothing on the response names Fingerly. |
 | Deadline | One deadline, `timeout` (5 seconds by default), covers reading the browser's body and the whole upstream exchange, so a trickling answer cannot stretch it. |
@@ -708,15 +706,15 @@ The layer puts an `AgentLookup` in every request's extensions. Elsewhere,
 `sightings.lookup(&request)` or `sightings.lookup_parts(&parts)` answers the
 same. A lookup reads memory only: it never waits on the network and never
 fails. It returns `AgentLookup::Known` with the server's answer
-(`visitor_kind`, `agent`, and for an AI agent the `ai` object with how its
-claim was checked) when the server has answered for this exact user agent,
+(`visitor_kind`, `agent`, and for an AI agent the `ai` object with whether
+its claim was confirmed) when the server has answered for this exact user agent,
 address and `Signature-Agent` and the answer has not expired, and
 `AgentLookup::Unknown` otherwise. Treat `Unknown` as "serve as usual".
 
 The first request from a client is always `Unknown`: it is reported after its
-response, and the answer arrives with the next flush. A request signed with
-Web Bot Auth is checked every time, so it is never remembered and its lookup
-is always `Unknown`; its answer still reaches the console. A request the
+response, and the answer arrives with the next flush. A request carrying
+`Signature` and `Signature-Input` is never remembered, so its lookup is always
+`Unknown`; its answer still reaches the console. A request the
 server could not use is answered `VisitorKind::Unknown` with a `ttl` of 0, so
 it is never remembered either and its lookup stays `Unknown`; the rest of its
 batch is answered as usual.
@@ -738,7 +736,7 @@ delays it.
 
 | Sent | Never sent |
 | --- | --- |
-| The `User-Agent` and the method as received (a request with either over 4096 bytes is not reported), the client address from `client_ip`, the `Host`, the Web Bot Auth `Signature`, `Signature-Input` and `Signature-Agent` headers (each left out over 4096 bytes), and how many times the same request was served since the last report. | The path, the query string, cookies, `Authorization`, any other header, the request body and the response. None of the reported fields is logged. |
+| The `User-Agent` and the method as received (a request with either over 4096 bytes is not reported), the client address from `client_ip`, the `Host`, the `Signature`, `Signature-Input` and `Signature-Agent` headers (each left out over 4096 bytes), and how many times the same request was served since the last report. | The path, the query string, cookies, `Authorization`, any other header, the request body and the response. None of the reported fields is logged. |
 
 ### Memory, batching and failures
 

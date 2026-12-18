@@ -72,7 +72,7 @@
 - `EventListParams` filters by `kind`, `ai_provider` and `ai_purpose`.
 - `Signal` adds `AiSpoofed` and `IdentityObfuscated`. Breaking: `VpnTimezone`
   is removed.
-- `FingerlyProxy` forwards the Web Bot Auth `Signature`, `Signature-Input` and
+- `FingerlyProxy` forwards the `Signature`, `Signature-Input` and
   `Signature-Agent` headers, each dropped when over 4096 bytes.
 - Agent sightings never stop reporting because a `flush()` or `close()` was
   cancelled (for example under a `tokio::time::timeout`): the cancelled batch
@@ -85,12 +85,12 @@
 - A `429` pauses agent sightings for at most a day, whatever its
   `Retry-After` asks for, so a huge value can no longer stop reporting for
   the life of the process.
-- A Web Bot Auth header that passes 4096 bytes once each byte that is not
+- A `Signature`, `Signature-Input` or `Signature-Agent` header that passes 4096 bytes once each byte that is not
   UTF-8 is replaced with U+FFFD is left out of a sighting, as a longer one
   is, so a single visitor's request can no longer make the API refuse the
   whole batch it was sent in.
 - A `Host` over 4096 bytes as sent is left out of a sighting, as a longer
-  Web Bot Auth header is, and a request whose method is over 4096 bytes is
+  `Signature` header is, and a request whose method is over 4096 bytes is
   not reported, as one with a longer user agent is not, so every batch fits
   the API's request size limit and none is refused for one visitor's
   request.
