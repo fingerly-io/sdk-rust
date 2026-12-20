@@ -14,7 +14,10 @@
 - `Event::visitor` (`VisitorTimes`) holds when the visitor was first and last
   seen, and `Event::velocity` (`Velocity`, `VelocityWindow`) the recent
   identification counts for the visitor and for the address, over five
-  minutes, one hour and 24 hours.
+  minutes, one hour and 24 hours. `Velocity::distinct_networks` and
+  `Velocity::distinct_countries` count, over the same windows, the distinct
+  networks (an IPv4 /24 or an IPv6 /40) and countries the visitor came from,
+  exact to the minute; they stop at 48 and 16, meaning that many or more.
 - Each trigger is now one raw signal, and `EventTrigger::group` names the group
   it was scored under. Code that asked whether a group fired by comparing
   `signal` with a group constant compares `group` instead.

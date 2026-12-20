@@ -17,7 +17,7 @@ use fingerly::{
     AgentSighting, AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod,
     AiVerificationResult, AttestSkippedReason, Attestation, AttestationState, AttestationStatus,
     Check, CheckReason, CheckResult, Checks, Confidence, Error, Event, EventListParams, Fingerly,
-    Signal, VisitorKind, VisitorTimes, WebhookVerifier,
+    Signal, Velocity, VisitorKind, VisitorTimes, WebhookVerifier,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -375,6 +375,16 @@ async fn reads_the_event_checks_fixture() {
         (ip_events.minutes_5, ip_events.hours_1, ip_events.hours_24),
         (2, 7, 40)
     );
+    let networks = velocity.distinct_networks.expect("distinct networks");
+    assert_eq!(
+        (networks.minutes_5, networks.hours_1, networks.hours_24),
+        (1, 2, 3)
+    );
+    let countries = velocity.distinct_countries.expect("distinct countries");
+    assert_eq!(
+        (countries.minutes_5, countries.hours_1, countries.hours_24),
+        (1, 1, 2)
+    );
 
     let triggers: Vec<_> = event
         .triggers
@@ -531,6 +541,20 @@ async fn checks_values_a_newer_server_adds_still_decode() {
         encoded["group_from_the_future"],
         serde_json::json!({"result": "not_checked", "reason": "reason_from_the_future"})
     );
+}
+
+/// Velocity from a server without the distinct windows decodes with both
+/// absent, and encodes back without them.
+#[test]
+fn velocity_without_distinct_windows_decodes() {
+    let window = serde_json::json!({"minutes_5": 1, "hours_1": 2, "hours_24": 3});
+    let body = serde_json::json!({"events": window, "ip_events": window});
+    let velocity: Velocity = serde_json::from_value(body.clone()).unwrap();
+    assert_eq!(velocity.events.map(|w| w.hours_24), Some(3));
+    assert_eq!(velocity.ip_events.map(|w| w.hours_24), Some(3));
+    assert_eq!(velocity.distinct_networks, None);
+    assert_eq!(velocity.distinct_countries, None);
+    assert_eq!(serde_json::to_value(velocity).unwrap(), body);
 }
 
 /// A server without checks, visitor times or velocity still decodes.

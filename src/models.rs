@@ -319,7 +319,7 @@ fn parse_time(value: &str, name: &str) -> crate::Result<time::OffsetDateTime> {
         .map_err(|error| crate::Error::decode(format!("{name} is not RFC 3339: {error}")))
 }
 
-/// Recent identification counts around an event.
+/// Recent identification, network and country counts around an event.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct Velocity {
@@ -331,12 +331,26 @@ pub struct Velocity {
     pub events: Option<VelocityWindow>,
     /// Identifications from this request's address, by any visitor, in this
     /// project, environment and platform. `minutes_5` covers the last five to
-    /// ten minutes.
+    /// ten minutes; `hours_1` and `hours_24` cover at least their window and
+    /// at most five minutes or an hour more.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ip_events: Option<VelocityWindow>,
+    /// Distinct networks (an IPv4 /24 or an IPv6 /40) this visitor (an
+    /// install, in an app) came from in this project, environment and
+    /// platform, this request's included. Exact to the minute. At most 48,
+    /// meaning 48 or more; can rarely be one low.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distinct_networks: Option<VelocityWindow>,
+    /// Distinct countries this visitor (an install, in an app) came from in
+    /// this project, environment and platform, this request's included.
+    /// Exact to the minute. At most 16, meaning 16 or more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distinct_countries: Option<VelocityWindow>,
 }
 
-/// Identification counts over three windows.
+/// Counts over three windows: identifications for [`Velocity::events`] and
+/// [`Velocity::ip_events`], distinct networks or countries for
+/// [`Velocity::distinct_networks`] and [`Velocity::distinct_countries`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct VelocityWindow {

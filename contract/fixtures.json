@@ -130,6 +130,16 @@
             "minutes_5": 2,
             "hours_1": 7,
             "hours_24": 40
+          },
+          "distinct_networks": {
+            "minutes_5": 1,
+            "hours_1": 2,
+            "hours_24": 3
+          },
+          "distinct_countries": {
+            "minutes_5": 1,
+            "hours_1": 1,
+            "hours_24": 2
           }
         },
         "has_document": false

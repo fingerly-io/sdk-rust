@@ -3327,6 +3327,28 @@
       },
       "VelocityOut": {
         "properties": {
+          "distinct_countries": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VelocityWindowOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distinct countries this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 16, meaning 16 or more"
+          },
+          "distinct_networks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VelocityWindowOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distinct networks (an IPv4 /24 or an IPv6 /40) this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 48, meaning 48 or more; can rarely be one low"
+          },
           "events": {
             "anyOf": [
               {
@@ -3347,7 +3369,7 @@
                 "type": "null"
               }
             ],
-            "description": "Identifications from this request's address, by any visitor, in this project, environment and platform. minutes_5 covers the last five to ten minutes"
+            "description": "Identifications from this request's address, by any visitor, in this project, environment and platform. minutes_5 covers the last five to ten minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more"
           }
         },
         "type": "object"

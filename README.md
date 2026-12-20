@@ -209,7 +209,15 @@ if let Some(vpn) = event.checks.as_ref().and_then(|checks| checks.vpn.as_ref()) 
 `first_seen_at_time()` and `last_seen_at_time()` parse them).
 `Event::velocity` holds recent identification counts, `events` for this
 visitor and `ip_events` for this address, each with `minutes_5`, `hours_1` and
-`hours_24`. Each trigger is one raw signal, with `group` naming the group it
+`hours_24`. `distinct_networks` and `distinct_countries` have the same three
+windows and count the distinct networks (an IPv4 /24 or an IPv6 /40) and
+countries this visitor came from, this request's included. They are exact to
+the minute, while the hours windows of `events` and `ip_events` are bucketed
+and can reach a little further back. `distinct_networks` stops at 48, meaning
+48 or more, and can rarely be one low; `distinct_countries` stops at 16,
+meaning 16 or more. A dual-stack visitor that alternates between IPv4 and
+IPv6, or one behind a relay that rotates its exits, counts each network. Each
+of these is an `Option`, `None` when the server does not send it. Each trigger is one raw signal, with `group` naming the group it
 was scored under.
 
 ### Read an event you just identified
