@@ -178,6 +178,40 @@ let Some(score) = event.score() else {
 `Event::raw` and `EventPage::raw` keep the response body exactly as it arrived,
 so a field the API adds later is reachable without an SDK upgrade.
 
+### Checks, visitor times and counts
+
+`Event::checks` says what each signal group's check answered, so "not found"
+reads apart from "not checked". Each group has a field of type
+`Option<Check>`: `result` is a `CheckResult` (`Found`, `NotFound`,
+`NotChecked`), `confidence` is set when found, `partial` when some of the
+group's checks could not run, and `reason` (a `CheckReason`) when not checked.
+A group the server left out is `None`; a group this build does not know yet
+lands in `Checks::other` under its key, and `checks.get(Signal::Vpn)` reads
+either. `checks` is `None` on an unscored event.
+
+```rust
+use fingerly::{CheckReason, CheckResult};
+
+if let Some(vpn) = event.checks.as_ref().and_then(|checks| checks.vpn.as_ref()) {
+    match vpn.result {
+        CheckResult::Found => { /* a VPN was found */ }
+        CheckResult::NotChecked if vpn.reason == Some(CheckReason::NotSupported) => {
+            /* this platform does not run the check yet */
+        }
+        // Not found does not prove absence, and new values may appear.
+        _ => {}
+    }
+}
+```
+
+`Event::visitor` holds `first_seen_at` and, for a returning visitor,
+`last_seen_at` (RFC 3339 strings; with the `time` feature,
+`first_seen_at_time()` and `last_seen_at_time()` parse them).
+`Event::velocity` holds recent identification counts, `events` for this
+visitor and `ip_events` for this address, each with `minutes_5`, `hours_1` and
+`hours_24`. Each trigger is one raw signal, with `group` naming the group it
+was scored under.
+
 ### Read an event you just identified
 
 ```rust
@@ -206,9 +240,11 @@ and every enum is `#[non_exhaustive]`:
 
 | Enum | Fields | Variants |
 | --- | --- | --- |
-| `Signal` | `EventTrigger::signal` (groups), `EventRiskTrigger::signal` (raw detectors) | `Vpn`, `Bot`, `FingerprintSuppressed`, `AttestationFailed`, `VpnPublic`, ... (every group and detector) |
+| `Signal` | `EventTrigger::group` and the keys of `Checks` (groups), `EventTrigger::signal` and `EventRiskTrigger::signal` (raw detectors) | `Vpn`, `Bot`, `FingerprintSuppressed`, `AttestationFailed`, `VpnPublic`, ... (every group and detector) |
 | `SuspectLevel` | `Event::suspect_level`, `EventRiskReport::level`, `EventListParams::level` | `Low`, `Medium`, `High` |
-| `Confidence` | `EventTrigger::confidence`, `EventRiskTrigger::confidence` | `Low`, `Medium`, `High` |
+| `Confidence` | `EventTrigger::confidence`, `EventRiskTrigger::confidence`, `Check::confidence` | `Low`, `Medium`, `High` |
+| `CheckResult` | `Check::result` | `Found`, `NotFound`, `NotChecked` |
+| `CheckReason` | `Check::reason` | `NoHistory`, `Learning`, `NotInReport`, `NotSupported` |
 | `AttestationState` | `Attestation::state` | `Attested`, `NotAttested`, `Failed` |
 | `AttestationStatus` | `Attestation::status` | `Verified`, `Indeterminate`, `Invalid`, `Absent`, `Unconfigured` |
 | `AttestSkippedReason` | `Attestation::attest_skipped` | `NotOffered`, `Unsupported`, `ChallengeUnavailable`, `KeyError`, `Timeout`, `Backoff`, `InstallUnavailable` |
@@ -356,7 +392,7 @@ async fn verify(fingerly: &Fingerly, request_id: &str, tag: &str) -> Result<Verd
     if event.suspect_level == Some(SuspectLevel::High) {
         return Ok(Verdict::Refuse);
     }
-    if event.triggers.iter().any(|t| t.signal == Signal::AttestationFailed) {
+    if event.triggers.iter().any(|t| t.group == Some(Signal::AttestationFailed)) {
         return Ok(Verdict::Refuse);
     }
     Ok(Verdict::Allow)
@@ -467,7 +503,7 @@ Webhook verification needs neither an HTTP stack nor an async runtime, so
 `default-features = false` leaves a build that pulls in neither:
 
 ```toml
-fingerly = { version = "0.6", default-features = false }
+fingerly = { version = "0.9", default-features = false }
 ```
 
 ## First-party proxy (same-origin)
@@ -485,7 +521,7 @@ serves through `hyper_util`:
 
 ```toml
 [dependencies]
-fingerly = "0.6"
+fingerly = "0.9"
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 ```

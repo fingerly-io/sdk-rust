@@ -93,14 +93,15 @@ pub use crate::sightings::{
 pub use crate::enums::{
     AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult,
     AnonymityNetwork, AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus,
-    Browser, Confidence, DeviceKind, Environment, EventState, OperatingSystem, RateLimitScope,
-    RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal, SuspectLevel, VisitorKind,
-    WebhookEnvironment, WebhookEventType,
+    Browser, CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventState,
+    OperatingSystem, RateLimitScope, RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal,
+    SuspectLevel, VisitorKind, WebhookEnvironment, WebhookEventType,
 };
 pub use crate::errors::{ApiError, Error, Result};
 pub use crate::models::{
-    AgentAnswer, AgentAnswers, AgentSighting, AiAgent, AiVerification, Attestation, Event,
-    EventDocument, EventDocumentSdk, EventPage, EventRiskReport, EventRiskTrigger, EventTrigger,
+    AgentAnswer, AgentAnswers, AgentSighting, AiAgent, AiVerification, Attestation, Check, Checks,
+    Event, EventDocument, EventDocumentSdk, EventPage, EventRiskReport, EventRiskTrigger,
+    EventTrigger, Velocity, VelocityWindow, VisitorTimes,
 };
 pub use crate::webhooks::{
     verify_webhook, WebhookEvent, WebhookVerifier, DEFAULT_WEBHOOK_TOLERANCE,

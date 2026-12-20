@@ -127,12 +127,13 @@ macro_rules! wire_enum {
 wire_enum! {
     /// A signal group or raw detector identifier.
     ///
-    /// [`EventTrigger::signal`](crate::EventTrigger::signal) carries signal
-    /// groups, the names a console shows, such as [`Signal::Vpn`].
-    /// [`EventRiskTrigger::signal`](crate::EventRiskTrigger::signal) in an
-    /// archived risk report carries the raw detectors behind them, such as
-    /// [`Signal::VpnPublic`]. Some names, such as [`Signal::DeviceFarm`], are
-    /// both.
+    /// [`EventTrigger::group`](crate::EventTrigger::group) carries signal
+    /// groups, the names a console shows, such as [`Signal::Vpn`], and so do
+    /// the keys of [`Checks`](crate::Checks).
+    /// [`EventTrigger::signal`](crate::EventTrigger::signal) and
+    /// [`EventRiskTrigger::signal`](crate::EventRiskTrigger::signal) carry the
+    /// raw detectors behind them, such as [`Signal::VpnPublic`]. Some names,
+    /// such as [`Signal::DeviceFarm`], are both.
     pub enum Signal {
         /// Group and detector: a Tor exit node.
         Tor = "tor",
@@ -324,6 +325,42 @@ wire_enum! {
         Medium = "medium",
         /// High confidence.
         High = "high",
+    }
+}
+
+wire_enum! {
+    /// The answer one signal group's check gave on an event, in
+    /// [`Check::result`](crate::Check::result).
+    pub enum CheckResult {
+        /// The group was found. [`Check::confidence`](crate::Check::confidence)
+        /// says how sure.
+        Found = "found",
+        /// Checked and not found. It does not prove the group is absent;
+        /// [`Check::partial`](crate::Check::partial) marks an answer where some
+        /// of the group's checks could not run.
+        NotFound = "not_found",
+        /// The group was not checked on this event;
+        /// [`Check::reason`](crate::Check::reason) says why.
+        NotChecked = "not_checked",
+    }
+}
+
+wire_enum! {
+    /// Why a signal group was not checked, in
+    /// [`Check::reason`](crate::Check::reason). The server may add reasons, so
+    /// keep a wildcard arm.
+    pub enum CheckReason {
+        /// The check needs request history, and none could be read for this
+        /// event.
+        NoHistory = "no_history",
+        /// The check needs a learned baseline, and the project's baseline is
+        /// not active yet.
+        Learning = "learning",
+        /// The evidence the check needs is not in this event, such as on an
+        /// embedded report.
+        NotInReport = "not_in_report",
+        /// Fingerly does not run the check on this platform yet.
+        NotSupported = "not_supported",
     }
 }
 

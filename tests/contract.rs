@@ -16,7 +16,8 @@ use common::{Canned, TestServer, SECRET_KEY};
 use fingerly::{
     AgentSighting, AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod,
     AiVerificationResult, AttestSkippedReason, Attestation, AttestationState, AttestationStatus,
-    Error, Event, EventListParams, Fingerly, Signal, VisitorKind, WebhookVerifier,
+    Check, CheckReason, CheckResult, Checks, Confidence, Error, Event, EventListParams, Fingerly,
+    Signal, VisitorKind, VisitorTimes, WebhookVerifier,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -27,6 +28,7 @@ fn contract_dir() -> PathBuf {
 
 #[derive(Deserialize)]
 struct Fixtures {
+    groups: Vec<String>,
     responses: Vec<ResponseFixture>,
     webhooks: Vec<WebhookFixture>,
 }
@@ -289,6 +291,263 @@ async fn ai_agent_values_a_newer_server_adds_still_decode() {
     assert_eq!(ai.verification.result, "result_from_the_future");
 }
 
+#[tokio::test]
+async fn reads_the_event_checks_fixture() {
+    let fixture = response_fixture("event_checks");
+    assert_eq!(fixture.schema, "SDKEventOut");
+    let server = serving(&fixture).await;
+    let event = client(&server).events().get("req_1").await.unwrap();
+
+    let checks = event.checks.as_ref().expect("a scored event has checks");
+    let check = |found: &Option<Check>| found.clone().expect("the group is reported");
+
+    assert_eq!(
+        check(&checks.tor),
+        check_of(CheckResult::NotFound, None, None, false)
+    );
+    assert_eq!(
+        check(&checks.residential_proxy),
+        check_of(CheckResult::NotFound, None, None, true)
+    );
+    assert_eq!(
+        check(&checks.vpn),
+        check_of(CheckResult::Found, None, Some(Confidence::High), false)
+    );
+    assert_eq!(
+        check(&checks.device_farm),
+        check_of(
+            CheckResult::NotChecked,
+            Some(CheckReason::NoHistory),
+            None,
+            false
+        )
+    );
+    assert_eq!(
+        check(&checks.browser_tampering),
+        check_of(
+            CheckResult::NotChecked,
+            Some(CheckReason::NotInReport),
+            None,
+            false
+        )
+    );
+    assert_eq!(
+        check(&checks.developer_tools),
+        check_of(
+            CheckResult::NotChecked,
+            Some(CheckReason::NotSupported),
+            None,
+            false
+        )
+    );
+    assert_eq!(
+        check(&checks.high_activity),
+        check_of(
+            CheckResult::NotChecked,
+            Some(CheckReason::Learning),
+            None,
+            false
+        )
+    );
+    // Groups the server left out are absent, not "not found".
+    assert!(checks.bot.is_none() && checks.ip_blocklist.is_none());
+    assert!(checks.other.is_empty());
+    assert_eq!(checks.iter().count(), 7);
+    assert_eq!(checks.get(Signal::Vpn), checks.vpn.as_ref());
+    assert_eq!(checks.get("tor"), checks.tor.as_ref());
+    assert_eq!(checks.get(Signal::Bot), None);
+
+    let visitor = event.visitor.as_ref().expect("visitor times");
+    assert_eq!(visitor.first_seen_at, "2026-09-15T08:30:00.123Z");
+    assert_eq!(
+        visitor.last_seen_at.as_deref(),
+        Some("2026-09-17T11:00:00.000Z")
+    );
+
+    let velocity = event.velocity.as_ref().expect("velocity");
+    let events = velocity.events.expect("visitor counts");
+    assert_eq!(
+        (events.minutes_5, events.hours_1, events.hours_24),
+        (1, 3, 12)
+    );
+    let ip_events = velocity.ip_events.expect("address counts");
+    assert_eq!(
+        (ip_events.minutes_5, ip_events.hours_1, ip_events.hours_24),
+        (2, 7, 40)
+    );
+
+    let triggers: Vec<_> = event
+        .triggers
+        .iter()
+        .map(|t| {
+            (
+                t.signal.clone(),
+                t.group.clone(),
+                t.weight,
+                t.confidence.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        triggers,
+        [
+            (
+                Signal::VpnPublic,
+                Some(Signal::Vpn),
+                20,
+                Some(Confidence::High)
+            ),
+            (
+                Signal::VpnMobile,
+                Some(Signal::Vpn),
+                10,
+                Some(Confidence::Medium)
+            ),
+        ]
+    );
+
+    // Encoding writes the wire shape back, keys and all.
+    assert_eq!(
+        serde_json::to_value(checks).unwrap(),
+        fixture.body["checks"]
+    );
+    assert_eq!(
+        serde_json::to_value(visitor).unwrap(),
+        fixture.body["visitor"]
+    );
+    assert_eq!(
+        serde_json::to_value(velocity).unwrap(),
+        fixture.body["velocity"]
+    );
+}
+
+#[cfg(feature = "time")]
+#[tokio::test]
+async fn visitor_times_parse() {
+    let fixture = response_fixture("event_checks");
+    let server = serving(&fixture).await;
+    let event = client(&server).events().get("req_1").await.unwrap();
+    let visitor = event.visitor.unwrap();
+
+    let first = visitor.first_seen_at_time().unwrap();
+    assert_eq!(first.unix_timestamp(), 1_789_461_000);
+    assert_eq!(first.millisecond(), 123);
+    let last = visitor
+        .last_seen_at_time()
+        .unwrap()
+        .expect("a returning visitor");
+    assert_eq!(last.unix_timestamp(), 1_789_642_800);
+
+    let new_visitor: VisitorTimes =
+        serde_json::from_str(r#"{"first_seen_at":"2026-09-17T12:00:00.000Z"}"#).unwrap();
+    assert_eq!(new_visitor.last_seen_at_time().unwrap(), None);
+}
+
+fn check_of(
+    result: CheckResult,
+    reason: Option<CheckReason>,
+    confidence: Option<Confidence>,
+    partial: bool,
+) -> Check {
+    let mut check = Check::default();
+    check.result = result;
+    check.reason = reason;
+    check.confidence = confidence;
+    check.partial = partial;
+    check
+}
+
+/// `Checks` has a field for exactly the groups the server catalogues.
+#[test]
+fn checks_fields_are_the_server_groups() {
+    let groups = fixtures().groups;
+    assert_eq!(groups.len(), 36, "the server catalogues 36 groups");
+
+    let mut want: Vec<&str> = groups.iter().map(String::as_str).collect();
+    let mut got = Checks::GROUPS.to_vec();
+    want.sort_unstable();
+    got.sort_unstable();
+    assert_eq!(got, want);
+
+    // Every group decodes into its typed field, none into `other`, and
+    // encodes back under the same key.
+    let body: serde_json::Map<String, serde_json::Value> = groups
+        .iter()
+        .map(|g| (g.clone(), serde_json::json!({"result": "not_found"})))
+        .collect();
+    let checks: Checks = serde_json::from_value(body.clone().into()).unwrap();
+    assert!(checks.other.is_empty(), "{:?}", checks.other.keys());
+    for group in &groups {
+        let check = checks.get(group).unwrap_or_else(|| panic!("{group}"));
+        assert_eq!(check.result, CheckResult::NotFound, "{group}");
+    }
+    assert_eq!(
+        serde_json::to_value(&checks).unwrap(),
+        serde_json::Value::Object(body)
+    );
+
+    // Each group is also a `Signal` constant, as triggers carry it.
+    for group in &groups {
+        assert!(Signal::from(group.as_str()).is_known(), "{group}");
+    }
+}
+
+/// A group or reason a newer server adds decodes and is kept.
+#[tokio::test]
+async fn checks_values_a_newer_server_adds_still_decode() {
+    let mut fixture = response_fixture("event_checks");
+    fixture.body["checks"]["group_from_the_future"] =
+        serde_json::json!({"result": "not_checked", "reason": "reason_from_the_future"});
+    fixture.body["checks"]["vpn"]["result"] = "result_from_the_future".into();
+    fixture.body["checks"]["tor"] = serde_json::Value::Null;
+    fixture.body["triggers"][0]["group"] = "group_from_the_future".into();
+    let server = serving(&fixture).await;
+    let event = client(&server).events().get("req_1").await.unwrap();
+
+    let checks = event.checks.unwrap();
+    let future = checks
+        .other
+        .get("group_from_the_future")
+        .expect("an unknown group is kept");
+    assert_eq!(future.result, CheckResult::NotChecked);
+    assert_eq!(
+        future.reason,
+        Some(CheckReason::Other("reason_from_the_future".into()))
+    );
+    assert_eq!(checks.get("group_from_the_future"), Some(future));
+    assert_eq!(
+        checks.vpn.as_ref().unwrap().result,
+        CheckResult::Other("result_from_the_future".into())
+    );
+    // A null group reads as one the server left out.
+    assert!(checks.tor.is_none());
+    assert_eq!(
+        event.triggers[0].group,
+        Some(Signal::Other("group_from_the_future".into()))
+    );
+
+    let encoded = serde_json::to_value(&checks).unwrap();
+    assert_eq!(
+        encoded["group_from_the_future"],
+        serde_json::json!({"result": "not_checked", "reason": "reason_from_the_future"})
+    );
+}
+
+/// A server without checks, visitor times or velocity still decodes.
+#[tokio::test]
+async fn an_event_without_checks_decodes() {
+    let fixture = response_fixture("event");
+    let server = serving(&fixture).await;
+    let event = client(&server).events().get("req_1").await.unwrap();
+    for (name, present) in [
+        ("checks", event.checks.is_some()),
+        ("visitor", event.visitor.is_some()),
+        ("velocity", event.velocity.is_some()),
+    ] {
+        assert_eq!(present, fixture.body.get(name).is_some(), "{name}");
+    }
+}
+
 /// An agent that did not name itself carries no identifiers, only display
 /// text.
 #[tokio::test]
@@ -352,6 +611,36 @@ fn ai_agent_constants_match_the_contract() {
     };
     assert_eq!(enum_of(&param("ai_agent")["schema"]), agents);
     assert_eq!(enum_of(&param("ai_provider")["schema"]), providers);
+}
+
+/// The check and trigger constants cover the closed sets the contract
+/// declares: every check result and confidence, every group in catalogue
+/// order, and every raw signal.
+#[test]
+fn check_and_trigger_constants_match_the_contract() {
+    let raw = std::fs::read(contract_dir().join("openapi.json")).expect("read openapi.json");
+    let openapi: serde_json::Value = serde_json::from_slice(&raw).expect("decode openapi.json");
+    let enum_of = |value: &serde_json::Value| -> Vec<String> {
+        value["enum"]
+            .as_array()
+            .expect("an enum")
+            .iter()
+            .map(|v| v.as_str().expect("a string").to_owned())
+            .collect()
+    };
+    let wire = |known: &[&str]| -> Vec<String> { known.iter().map(|v| (*v).to_owned()).collect() };
+
+    let check = &openapi["components"]["schemas"]["CheckOut"]["properties"];
+    let results: Vec<&str> = CheckResult::KNOWN.iter().map(|v| v.as_str()).collect();
+    assert_eq!(enum_of(&check["result"]), wire(&results));
+    let confidences: Vec<&str> = Confidence::KNOWN.iter().map(|v| v.as_str()).collect();
+    assert_eq!(enum_of(&check["confidence"]), wire(&confidences));
+
+    let trigger = &openapi["components"]["schemas"]["EventTriggerOut"]["properties"];
+    assert_eq!(enum_of(&trigger["group"]), wire(Checks::GROUPS));
+    for signal in enum_of(&trigger["signal"]) {
+        assert!(Signal::from(signal.as_str()).is_known(), "{signal}");
+    }
 }
 
 #[tokio::test]

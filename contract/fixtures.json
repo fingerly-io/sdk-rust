@@ -1,4 +1,42 @@
 {
+  "groups": [
+    "tor",
+    "ios_simulator",
+    "mitm_attack",
+    "frida_detected",
+    "virtual_machine",
+    "remote_control",
+    "datacenter_proxy",
+    "ip_blocklist",
+    "rooted_device",
+    "bootloader_unlocked",
+    "jailbroken_device",
+    "android_emulator",
+    "cloned_app",
+    "browser_tampering",
+    "fingerprint_suppressed",
+    "identity_obfuscated",
+    "developer_tools",
+    "device_farm",
+    "bot",
+    "ip_reputation",
+    "residential_proxy",
+    "privacy_settings",
+    "embedded_web_view",
+    "high_activity",
+    "location_spoofing",
+    "vpn",
+    "incognito_mode",
+    "active_call",
+    "attestation_missing",
+    "attestation_failed",
+    "device_inconsistent",
+    "report_incomplete",
+    "custom_root_ca",
+    "secondary_user_profile",
+    "private_profile",
+    "network_anomaly"
+  ],
   "responses": [
     {
       "body": {
@@ -18,6 +56,85 @@
         "has_document": false
       },
       "name": "event",
+      "schema": "SDKEventOut",
+      "status": 200
+    },
+    {
+      "body": {
+        "request_id": "0199a963-e400-7000-8000-000000000001",
+        "project_id": "0199a963-e400-7000-8000-0000000000a1",
+        "visitor_id": "visitor-test",
+        "occurred_at": "2026-09-17T12:00:00Z",
+        "state": "enriched",
+        "environment": "development",
+        "platform": "web",
+        "sdk_platform": "web",
+        "sdk_version": "0.1.0",
+        "ip_network": "203.0.113.0/24",
+        "suspect_score": 30,
+        "suspect_level": "medium",
+        "triggers": [
+          {
+            "signal": "vpn_public",
+            "group": "vpn",
+            "weight": 20,
+            "confidence": "high"
+          },
+          {
+            "signal": "vpn_mobile",
+            "group": "vpn",
+            "weight": 10,
+            "confidence": "medium"
+          }
+        ],
+        "checks": {
+          "tor": {
+            "result": "not_found"
+          },
+          "residential_proxy": {
+            "result": "not_found",
+            "partial": true
+          },
+          "vpn": {
+            "result": "found",
+            "confidence": "high"
+          },
+          "device_farm": {
+            "result": "not_checked",
+            "reason": "no_history"
+          },
+          "browser_tampering": {
+            "result": "not_checked",
+            "reason": "not_in_report"
+          },
+          "developer_tools": {
+            "result": "not_checked",
+            "reason": "not_supported"
+          },
+          "high_activity": {
+            "result": "not_checked",
+            "reason": "learning"
+          }
+        },
+        "visitor": {
+          "first_seen_at": "2026-09-15T08:30:00.123Z",
+          "last_seen_at": "2026-09-17T11:00:00.000Z"
+        },
+        "velocity": {
+          "events": {
+            "minutes_5": 1,
+            "hours_1": 3,
+            "hours_24": 12
+          },
+          "ip_events": {
+            "minutes_5": 2,
+            "hours_1": 7,
+            "hours_24": 40
+          }
+        },
+        "has_document": false
+      },
+      "name": "event_checks",
       "schema": "SDKEventOut",
       "status": 200
     },

@@ -4,9 +4,10 @@
 use fingerly::{
     AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult,
     AnonymityNetwork, AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus,
-    Browser, Confidence, DeviceKind, Environment, EventState, EventTrigger, OperatingSystem,
-    RateLimitScope, RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal, SuspectLevel,
-    VisitorKind, WebhookEnvironment, WebhookEvent, WebhookEventType,
+    Browser, CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventState,
+    EventTrigger, OperatingSystem, RateLimitScope, RefusalReason, RiskPlatform, RiskSource,
+    SdkPlatform, Signal, SuspectLevel, VisitorKind, WebhookEnvironment, WebhookEvent,
+    WebhookEventType,
 };
 
 /// Every known variant's wire value, in declaration order, and each one
@@ -122,6 +123,11 @@ fn signal_wire_values() {
 fn other_wire_values() {
     assert_wire(SuspectLevel::KNOWN, &["low", "medium", "high"]);
     assert_wire(Confidence::KNOWN, &["low", "medium", "high"]);
+    assert_wire(CheckResult::KNOWN, &["found", "not_found", "not_checked"]);
+    assert_wire(
+        CheckReason::KNOWN,
+        &["no_history", "learning", "not_in_report", "not_supported"],
+    );
     assert_wire(
         AttestationState::KNOWN,
         &["attested", "not_attested", "failed"],
