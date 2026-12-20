@@ -43,7 +43,8 @@
               "omgili",
               "imagesiftbot",
               "ai2bot",
-              "browserbase"
+              "browserbase",
+              "anchor-browser"
             ],
             "type": "string"
           },
@@ -71,7 +72,8 @@
               "webz-io",
               "imagesift",
               "allen-institute-for-ai",
-              "browserbase"
+              "browserbase",
+              "anchor-browser"
             ],
             "type": "string"
           },
@@ -448,6 +450,441 @@
         ],
         "type": "object"
       },
+      "CheckOut": {
+        "properties": {
+          "confidence": {
+            "description": "When result is found: low, medium or high, the strongest among the group's triggers. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "type": "string"
+          },
+          "partial": {
+            "description": "When result is not_found: some of the group's checks could not run on this event",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "When result is not_checked: no_history, learning, not_in_report or not_supported. New reasons may be added, so accept values not listed here",
+            "type": "string"
+          },
+          "result": {
+            "description": "found, not_found or not_checked. not_found means checked and not found; it does not mean proven absent. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "found",
+              "not_found",
+              "not_checked"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object"
+      },
+      "ChecksOut": {
+        "properties": {
+          "active_call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Active call"
+          },
+          "android_emulator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Android emulator"
+          },
+          "attestation_failed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attestation failed"
+          },
+          "attestation_missing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attestation missing"
+          },
+          "bootloader_unlocked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bootloader unlocked"
+          },
+          "bot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bot"
+          },
+          "browser_tampering": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Browser tampering"
+          },
+          "cloned_app": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cloned app"
+          },
+          "custom_root_ca": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Custom root CA"
+          },
+          "datacenter_proxy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Datacenter proxy"
+          },
+          "developer_tools": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Developer tools"
+          },
+          "device_farm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Device farm"
+          },
+          "device_inconsistent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Device inconsistent"
+          },
+          "embedded_web_view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In-app web view"
+          },
+          "fingerprint_suppressed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fingerprint suppressed"
+          },
+          "frida_detected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Frida detected"
+          },
+          "high_activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "High activity"
+          },
+          "identity_obfuscated": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identity obfuscated"
+          },
+          "incognito_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Incognito mode"
+          },
+          "ios_simulator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "iOS simulator"
+          },
+          "ip_blocklist": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IP blocklist"
+          },
+          "ip_reputation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IP reputation"
+          },
+          "jailbroken_device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Jailbroken device"
+          },
+          "location_spoofing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Location spoofing"
+          },
+          "mitm_attack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MITM attack"
+          },
+          "network_anomaly": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Network anomaly"
+          },
+          "privacy_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Privacy settings"
+          },
+          "private_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Private profile"
+          },
+          "remote_control": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Remote control"
+          },
+          "report_incomplete": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Report incomplete"
+          },
+          "residential_proxy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Residential proxy"
+          },
+          "rooted_device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rooted device"
+          },
+          "secondary_user_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Secondary user profile"
+          },
+          "tor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tor exit node"
+          },
+          "virtual_machine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Virtual machine"
+          },
+          "vpn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "VPN"
+          }
+        },
+        "type": "object"
+      },
       "CreatedWebhookOut": {
         "properties": {
           "endpoint": {
@@ -601,6 +1038,17 @@
           "asn_name": {
             "type": "string"
           },
+          "checks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChecksOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One entry per group that applies on the platform: found, not_found or not_checked. Absent on an event that was not scored or was stored before checks existed"
+          },
           "country_code": {
             "type": "string"
           },
@@ -717,6 +1165,28 @@
           "url_path": {
             "type": "string"
           },
+          "velocity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VelocityOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often this visitor and this address were identified in the 5 minutes, hour and day before and including this event"
+          },
+          "visitor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitorTimesOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this visitor was first and last seen, as of this event"
+          },
           "visitor_id": {
             "type": "string"
           },
@@ -756,7 +1226,7 @@
             ],
             "type": "string"
           },
-          "signal": {
+          "group": {
             "description": "New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "tor",
@@ -795,6 +1265,74 @@
               "secondary_user_profile",
               "private_profile",
               "network_anomaly"
+            ],
+            "type": "string"
+          },
+          "signal": {
+            "description": "New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "incognito",
+              "private_recurrence",
+              "tampering",
+              "antidetect_browser",
+              "automation",
+              "fetch_metadata_missing",
+              "web_ticket_missing",
+              "web_ticket_invalid",
+              "bad_bot",
+              "ai_spoofed",
+              "device_farm",
+              "high_activity",
+              "virtual_machine",
+              "fingerprint_suppressed",
+              "identity_obfuscated",
+              "embedded_web_view",
+              "privacy_settings",
+              "remote_control",
+              "developer_tools",
+              "geo_mismatch",
+              "device_inconsistent",
+              "report_incomplete",
+              "vpn_public",
+              "vpn_os_mismatch",
+              "vpn_relay",
+              "vpn_low_confidence",
+              "vpn_medium_confidence",
+              "vpn_high_confidence",
+              "tor",
+              "proxy",
+              "residential_proxy",
+              "residential_proxy_low_confidence",
+              "residential_proxy_medium_confidence",
+              "residential_proxy_high_confidence",
+              "ip_blocklist_email_spam",
+              "ip_blocklist_attack_source",
+              "ip_abuser",
+              "datacenter_ip",
+              "bogon_ip",
+              "anycast_ip",
+              "emulator",
+              "root_apps",
+              "bootloader_unlocked",
+              "app_cloner",
+              "play_device_integrity_failed",
+              "play_app_unrecognized",
+              "device_activity_high",
+              "device_activity_very_high",
+              "frida",
+              "mitm_attack",
+              "active_call",
+              "attestation_failed",
+              "attestation_missing",
+              "attestation_downgrade",
+              "probe_errors",
+              "custom_root_ca",
+              "secondary_user_profile",
+              "private_profile",
+              "vpn_mobile",
+              "jailbreak",
+              "simulator",
+              "repeated_reinstall"
             ],
             "type": "string"
           },
@@ -989,6 +1527,14 @@
       },
       "IdentifyOut": {
         "properties": {
+          "agent": {
+            "description": "What sent the report, by name, as on the event read. Only answered to a secret key called directly",
+            "type": "string"
+          },
+          "agent_version": {
+            "description": "The browser's major version. Only answered to a secret key called directly",
+            "type": "string"
+          },
           "ai": {
             "anyOf": [
               {
@@ -999,6 +1545,18 @@
               }
             ],
             "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed. Only answered to a secret key called directly"
+          },
+          "anonymity_network": {
+            "description": "Only answered to a secret key called directly",
+            "type": "string"
+          },
+          "asn": {
+            "description": "Only answered to a secret key called directly",
+            "type": "string"
+          },
+          "asn_name": {
+            "description": "Only answered to a secret key called directly",
+            "type": "string"
           },
           "attest_key_id": {
             "description": "Native only, present whenever attest was sent: the key_id the server evaluated, copied from attest.key_id",
@@ -1014,6 +1572,29 @@
             ],
             "type": "string"
           },
+          "checks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChecksOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One entry per group that applies on the platform: found, not_found or not_checked. Only answered to a secret key called directly"
+          },
+          "country_code": {
+            "description": "Only answered to a secret key called directly",
+            "type": "string"
+          },
+          "country_name": {
+            "description": "Only answered to a secret key called directly",
+            "type": "string"
+          },
+          "device_kind": {
+            "description": "Only answered to a secret key called directly",
+            "type": "string"
+          },
           "duplicate": {
             "description": "This submission was answered before; the verdict replays the first one",
             "type": "boolean"
@@ -1021,6 +1602,10 @@
           "identifiable": {
             "description": "False when the report carried too little to identify anyone",
             "type": "boolean"
+          },
+          "ip_network": {
+            "description": "The network the request came from: an IPv4 /24 or an IPv6 /40, such as 203.0.113.0/24. Only answered to a secret key called directly",
+            "type": "string"
           },
           "next_attestation": {
             "anyOf": [
@@ -1058,6 +1643,10 @@
               }
             ],
             "description": "Web only: a fresh freshness ticket for the next report from this page, so it needs no ticket request"
+          },
+          "os": {
+            "description": "The operating system, without a release. Only answered to a secret key called directly",
+            "type": "string"
           },
           "reason": {
             "description": "Why enrichment did not happen. Only answered to a secret key; a browser or app reads it on the server-side event read",
@@ -1098,6 +1687,28 @@
               "$ref": "#/components/schemas/IdentifyTriggerOut"
             },
             "type": "array"
+          },
+          "velocity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VelocityOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often this visitor and this address were identified in the last 5 minutes, hour and day. Only answered to a secret key called directly"
+          },
+          "visitor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitorTimesOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this visitor was first and last seen. Only answered to a secret key called directly"
           },
           "visitor_confidence": {
             "description": "How sure we are about visitor_id, 0 to 100",
@@ -1917,6 +2528,17 @@
           "asn_name": {
             "type": "string"
           },
+          "checks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChecksOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One entry per group that applies on the platform: found, not_found or not_checked. Absent on an event that was not scored or was stored before checks existed"
+          },
           "consumed_at": {
             "description": "When the event was first consumed with POST /events/{request_id}/consume. Absent while it has not been",
             "format": "date-time",
@@ -2047,6 +2669,28 @@
           },
           "url_path": {
             "type": "string"
+          },
+          "velocity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VelocityOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often this visitor and this address were identified in the 5 minutes, hour and day before and including this event"
+          },
+          "visitor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitorTimesOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this visitor was first and last seen, as of this event"
           },
           "visitor_id": {
             "type": "string"
@@ -2681,6 +3325,77 @@
         ],
         "type": "object"
       },
+      "VelocityOut": {
+        "properties": {
+          "distinct_countries": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VelocityWindowOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distinct countries this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 16, meaning 16 or more"
+          },
+          "distinct_networks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VelocityWindowOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distinct networks (an IPv4 /24 or an IPv6 /40) this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 48, meaning 48 or more; can rarely be one low"
+          },
+          "events": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VelocityWindowOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identifications of this visitor (an install, in an app) in this project, environment and platform. minutes_5 is the exact last five minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more"
+          },
+          "ip_events": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VelocityWindowOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identifications from this request's address, by any visitor, in this project, environment and platform. minutes_5 covers the last five to ten minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more"
+          }
+        },
+        "type": "object"
+      },
+      "VelocityWindowOut": {
+        "properties": {
+          "hours_1": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "hours_24": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "minutes_5": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hours_1",
+          "hours_24",
+          "minutes_5"
+        ],
+        "type": "object"
+      },
       "VisitorErasureOut": {
         "properties": {
           "completed_at": {
@@ -2726,6 +3441,22 @@
         },
         "required": [
           "erasures"
+        ],
+        "type": "object"
+      },
+      "VisitorTimesOut": {
+        "properties": {
+          "first_seen_at": {
+            "description": "When this visitor ID was created in this project, RFC 3339 UTC with milliseconds",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "description": "The last time this visitor was identified before this request, RFC 3339 UTC with milliseconds. Exact within the last 25 hours, otherwise to within a day. Absent for a new visitor. Visitors are per project, so a visit in another environment counts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_seen_at"
         ],
         "type": "object"
       },
@@ -3293,7 +4024,8 @@
                 "omgili",
                 "imagesiftbot",
                 "ai2bot",
-                "browserbase"
+                "browserbase",
+                "anchor-browser"
               ],
               "type": "string"
             }
@@ -3321,7 +4053,8 @@
                 "webz-io",
                 "imagesift",
                 "allen-institute-for-ai",
-                "browserbase"
+                "browserbase",
+                "anchor-browser"
               ],
               "type": "string"
             }

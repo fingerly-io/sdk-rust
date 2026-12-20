@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.9.0
+
+- `Event::checks` says what each signal group's check answered on the event,
+  so "not found" reads apart from "not checked". `Checks` has one field per
+  group, such as `checks.vpn`, each an `Option<Check>`; a group this build
+  does not know yet is kept in `Checks::other`, and `Checks::get` reads either.
+- `Check::result` is a `CheckResult` (`Found`, `NotFound`, `NotChecked`).
+  `Check::confidence` is set when found, `Check::partial` when some of the
+  group's checks could not run, and `Check::reason` is a `CheckReason`
+  (`NoHistory`, `Learning`, `NotInReport`, `NotSupported`, and any reason the
+  server adds later) when not checked.
+- `Event::visitor` (`VisitorTimes`) holds when the visitor was first and last
+  seen, and `Event::velocity` (`Velocity`, `VelocityWindow`) the recent
+  identification counts for the visitor and for the address, over five
+  minutes, one hour and 24 hours. `Velocity::distinct_networks` and
+  `Velocity::distinct_countries` count, over the same windows, the distinct
+  networks (an IPv4 /24 or an IPv6 /40) and countries the visitor came from,
+  exact to the minute; they stop at 48 and 16, meaning that many or more.
+- Each trigger is now one raw signal, and `EventTrigger::group` names the group
+  it was scored under. Code that asked whether a group fired by comparing
+  `signal` with a group constant compares `group` instead.
+- Every new field is optional, so this build also reads events from a server
+  without them.
+- The install snippets in the README named 0.6; they name the current version.
+
+## 0.8.0
+
+- `AiAgentId::AnchorBrowser` and `AiProvider::AnchorBrowser` (`anchor-browser`)
+  name Anchor Browser, a cloud browser that signs the requests of its sessions
+  that turn Web Bot Auth on. Like `AiAgentId::Browserbase`, the identifier names
+  the platform, not the agent driving it.
+
 ## 0.7.0
 
 - Names every AI agent and operator by a fixed identifier: `AiAgentId` (such

@@ -178,6 +178,48 @@ let Some(score) = event.score() else {
 `Event::raw` and `EventPage::raw` keep the response body exactly as it arrived,
 so a field the API adds later is reachable without an SDK upgrade.
 
+### Checks, visitor times and counts
+
+`Event::checks` says what each signal group's check answered, so "not found"
+reads apart from "not checked". Each group has a field of type
+`Option<Check>`: `result` is a `CheckResult` (`Found`, `NotFound`,
+`NotChecked`), `confidence` is set when found, `partial` when some of the
+group's checks could not run, and `reason` (a `CheckReason`) when not checked.
+A group the server left out is `None`; a group this build does not know yet
+lands in `Checks::other` under its key, and `checks.get(Signal::Vpn)` reads
+either. `checks` is `None` on an unscored event.
+
+```rust
+use fingerly::{CheckReason, CheckResult};
+
+if let Some(vpn) = event.checks.as_ref().and_then(|checks| checks.vpn.as_ref()) {
+    match vpn.result {
+        CheckResult::Found => { /* a VPN was found */ }
+        CheckResult::NotChecked if vpn.reason == Some(CheckReason::NotSupported) => {
+            /* this platform does not run the check yet */
+        }
+        // Not found does not prove absence, and new values may appear.
+        _ => {}
+    }
+}
+```
+
+`Event::visitor` holds `first_seen_at` and, for a returning visitor,
+`last_seen_at` (RFC 3339 strings; with the `time` feature,
+`first_seen_at_time()` and `last_seen_at_time()` parse them).
+`Event::velocity` holds recent identification counts, `events` for this
+visitor and `ip_events` for this address, each with `minutes_5`, `hours_1` and
+`hours_24`. `distinct_networks` and `distinct_countries` have the same three
+windows and count the distinct networks (an IPv4 /24 or an IPv6 /40) and
+countries this visitor came from, this request's included. They are exact to
+the minute, while the hours windows of `events` and `ip_events` are bucketed
+and can reach a little further back. `distinct_networks` stops at 48, meaning
+48 or more, and can rarely be one low; `distinct_countries` stops at 16,
+meaning 16 or more. A dual-stack visitor that alternates between IPv4 and
+IPv6, or one behind a relay that rotates its exits, counts each network. Each
+of these is an `Option`, `None` when the server does not send it. Each trigger is one raw signal, with `group` naming the group it
+was scored under.
+
 ### Read an event you just identified
 
 ```rust
@@ -206,9 +248,11 @@ and every enum is `#[non_exhaustive]`:
 
 | Enum | Fields | Variants |
 | --- | --- | --- |
-| `Signal` | `EventTrigger::signal` (groups), `EventRiskTrigger::signal` (raw detectors) | `Vpn`, `Bot`, `FingerprintSuppressed`, `AttestationFailed`, `VpnPublic`, ... (every group and detector) |
+| `Signal` | `EventTrigger::group` and the keys of `Checks` (groups), `EventTrigger::signal` and `EventRiskTrigger::signal` (raw detectors) | `Vpn`, `Bot`, `FingerprintSuppressed`, `AttestationFailed`, `VpnPublic`, ... (every group and detector) |
 | `SuspectLevel` | `Event::suspect_level`, `EventRiskReport::level`, `EventListParams::level` | `Low`, `Medium`, `High` |
-| `Confidence` | `EventTrigger::confidence`, `EventRiskTrigger::confidence` | `Low`, `Medium`, `High` |
+| `Confidence` | `EventTrigger::confidence`, `EventRiskTrigger::confidence`, `Check::confidence` | `Low`, `Medium`, `High` |
+| `CheckResult` | `Check::result` | `Found`, `NotFound`, `NotChecked` |
+| `CheckReason` | `Check::reason` | `NoHistory`, `Learning`, `NotInReport`, `NotSupported` |
 | `AttestationState` | `Attestation::state` | `Attested`, `NotAttested`, `Failed` |
 | `AttestationStatus` | `Attestation::status` | `Verified`, `Indeterminate`, `Invalid`, `Absent`, `Unconfigured` |
 | `AttestSkippedReason` | `Attestation::attest_skipped` | `NotOffered`, `Unsupported`, `ChallengeUnavailable`, `KeyError`, `Timeout`, `Backoff`, `InstallUnavailable` |
@@ -219,8 +263,8 @@ and every enum is `#[non_exhaustive]`:
 | `DeviceKind` | `Event::device_kind` | `Desktop`, `Mobile`, `Tablet`, `Server` |
 | `SdkPlatform` | `Event::sdk_platform`, `EventDocumentSdk::platform` | `Web`, `Ios`, `Android`, `ReactNativeIos`, `ReactNativeAndroid`, `FlutterIos`, `FlutterAndroid`, `LynxIos`, `LynxAndroid` |
 | `VisitorKind` | `Event::visitor_kind`, `EventListParams::kind`, `AgentAnswer::visitor_kind` | `Human`, `AiBot`, `Automation`, `SearchCrawler`, and `Unknown` (only in an agent sightings answer: a request the server could not use) |
-| `AiAgentId` | `AiAgent::id`, `EventListParams::ai_agent` | `Gptbot`, `OaiSearchbot`, `ChatgptUser`, `ChatgptAgent`, `ClaudeAgent`, `ClaudeUser`, `ClaudeSearchbot`, `Claudebot`, `ClaudeWeb`, `AnthropicAi`, `GoogleAgent`, `GoogleNotebooklm`, `GeminiDeepResearch`, `GoogleCloudvertexbot`, `PerplexityUser`, `Perplexitybot`, `MetaExternalfetcher`, `MetaExternalagent`, `MetaWebindexer`, `AmznUser`, `AmznSearchbot`, `Amazonbot`, `MistralaiUser`, `Duckassistbot`, `Bytespider`, `Ccbot`, `Youbot`, `Diffbot`, `CohereAi`, `Timpibot`, `Omgili`, `Imagesiftbot`, `Ai2bot`, `Browserbase` |
-| `AiProvider` | `AiAgent::provider`, `EventListParams::ai_provider` | `Openai`, `Anthropic`, `Google`, `Perplexity`, `Meta`, `Amazon`, `MistralAi`, `Duckduckgo`, `Bytedance`, `CommonCrawl`, `YouCom`, `Diffbot`, `Cohere`, `Timpi`, `WebzIo`, `Imagesift`, `AllenInstituteForAi`, `Browserbase` |
+| `AiAgentId` | `AiAgent::id`, `EventListParams::ai_agent` | `Gptbot`, `OaiSearchbot`, `ChatgptUser`, `ChatgptAgent`, `ClaudeAgent`, `ClaudeUser`, `ClaudeSearchbot`, `Claudebot`, `ClaudeWeb`, `AnthropicAi`, `GoogleAgent`, `GoogleNotebooklm`, `GeminiDeepResearch`, `GoogleCloudvertexbot`, `PerplexityUser`, `Perplexitybot`, `MetaExternalfetcher`, `MetaExternalagent`, `MetaWebindexer`, `AmznUser`, `AmznSearchbot`, `Amazonbot`, `MistralaiUser`, `Duckassistbot`, `Bytespider`, `Ccbot`, `Youbot`, `Diffbot`, `CohereAi`, `Timpibot`, `Omgili`, `Imagesiftbot`, `Ai2bot`, `Browserbase`, `AnchorBrowser` |
+| `AiProvider` | `AiAgent::provider`, `EventListParams::ai_provider` | `Openai`, `Anthropic`, `Google`, `Perplexity`, `Meta`, `Amazon`, `MistralAi`, `Duckduckgo`, `Bytedance`, `CommonCrawl`, `YouCom`, `Diffbot`, `Cohere`, `Timpi`, `WebzIo`, `Imagesift`, `AllenInstituteForAi`, `Browserbase`, `AnchorBrowser` |
 | `AiPurpose` | `AiAgent::purpose`, `EventListParams::ai_purpose` | `Training`, `Search`, `UserFetch`, `Agent` |
 | `AiRuntime` | `AiAgent::runtime` | `ProviderCloud`, `HostedBrowser`, `UserDevice` |
 | `AiVerificationMethod` | `AiVerification::method` | `Signature`, `IpList`, `ReverseDns`, `None` |
@@ -356,7 +400,7 @@ async fn verify(fingerly: &Fingerly, request_id: &str, tag: &str) -> Result<Verd
     if event.suspect_level == Some(SuspectLevel::High) {
         return Ok(Verdict::Refuse);
     }
-    if event.triggers.iter().any(|t| t.signal == Signal::AttestationFailed) {
+    if event.triggers.iter().any(|t| t.group == Some(Signal::AttestationFailed)) {
         return Ok(Verdict::Refuse);
     }
     Ok(Verdict::Allow)
@@ -467,7 +511,7 @@ Webhook verification needs neither an HTTP stack nor an async runtime, so
 `default-features = false` leaves a build that pulls in neither:
 
 ```toml
-fingerly = { version = "0.6", default-features = false }
+fingerly = { version = "0.9", default-features = false }
 ```
 
 ## First-party proxy (same-origin)
@@ -485,7 +529,7 @@ serves through `hyper_util`:
 
 ```toml
 [dependencies]
-fingerly = "0.6"
+fingerly = "0.9"
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 ```
@@ -571,7 +615,7 @@ its body read yourself, because `timeout` only starts once `handle` is called.
 | No origin and no platform | `400` (`missing_origin`), rejected locally. `x-fingerly-origin` is never synthesized from `Host`, `Referer` or the request URL. |
 | Body size | Bodies over 1 MiB get `413`. |
 | Forwarded upstream | Alongside verified proxy metadata (`x-fingerly-host` included), only `content-type`, `x-api-key`, `user-agent`, `idempotency-key`, `sec-fetch-*`, `sec-ch-ua-*` and `signature`, `signature-input` and `signature-agent` (each dropped when over 4096 bytes). Customer cookies and authorization headers never are. |
-| Proxy identity | The proxy reports itself upstream as `rust/0.6.0`, which the dashboard shows per proxy. |
+| Proxy identity | The proxy reports itself upstream as `rust/0.9.0`, which the dashboard shows per proxy. |
 | Relayed back | Only `Content-Type`, `X-Request-Id`, `RateLimit-Limit`, `RateLimit-Remaining` and `Retry-After`, plus `Cache-Control: no-store`, so nothing on the response names Fingerly. |
 | Deadline | One deadline, `timeout` (5 seconds by default), covers reading the browser's body and the whole upstream exchange, so a trickling answer cannot stretch it. |
 | Deadline passes during the upstream call | `504` |

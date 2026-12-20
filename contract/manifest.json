@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "serverCommit": "96fa399e557af55d3fb402bbc7402e41bbfcf39e",
+  "serverCommit": "c807e5c82b7dd05e44efe0d2a21860efa2eec954",
   "files": {
-    "openapi.json": "a7b96ee9c4a894e6fee91a4534f394e013dd18ad38ff843fee29cdb5aea20ea1",
-    "fixtures.json": "bc18f3cdf3007575238c6edaf616d04c616f4c4ffdaf0abafa6a2a837124b0c3"
+    "openapi.json": "9db66409417f74041727f23f754f856f7ef67b68b7fa43edc2b7640242ed3ae8",
+    "fixtures.json": "e869e8b580d20a9dd08794870ce6a8fe169f39977b60090a45a25b48d7c8fa2d"
   }
 }
