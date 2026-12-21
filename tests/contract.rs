@@ -15,7 +15,7 @@ use std::time::Duration;
 use common::{Canned, TestServer, SECRET_KEY};
 use fingerly::{
     parse_webhook, AgentSighting, AiAgentId, AiProvider, AiPurpose, AiRuntime,
-    AiVerificationMethod, AiVerificationResult, AnonymityNetwork, AttestSkippedReason, Attestation,
+    AiVerificationMethod, AiVerificationResult, Anonymity, AttestSkippedReason, Attestation,
     AttestationState, AttestationStatus, CheckReason, CheckResult, Confidence, DeviceKind,
     Environment, Error, EventDocument, EventListParams, EventObject, EventSignals, EventState,
     Fingerly, OperatingSystem, RefusalReason, RiskPlatform, SdkPlatform, Signal, StateReason,
@@ -465,10 +465,15 @@ fn signal_groups_are_the_server_groups() {
     let mut known = wire(EventSignals::GROUPS);
     known.sort_unstable();
     assert_eq!(required, known);
-    assert_eq!(
-        openapi["components"]["schemas"]["EventSignals"]["additionalProperties"]["$ref"],
-        "#/components/schemas/EventSignalGroup"
-    );
+    // Each group, a later one included, is a group entry or null.
+    let nullable_group = serde_json::json!({
+        "oneOf": [{ "$ref": "#/components/schemas/EventSignalGroup" }, { "type": "null" }],
+    });
+    let signals = &openapi["components"]["schemas"]["EventSignals"];
+    assert_eq!(signals["additionalProperties"], nullable_group);
+    for group in EventSignals::GROUPS {
+        assert_eq!(signals["properties"][*group], nullable_group, "{group}");
+    }
 }
 
 /// Every closed set the event object and the refusal declare has a named
@@ -489,7 +494,7 @@ fn event_constants_match_the_contract() {
         ("EventDevice", "kind", wire(DeviceKind::KNOWN)),
         ("EventDevice", "os", wire(OperatingSystem::KNOWN)),
         ("EventSDK", "platform", wire(SdkPlatform::KNOWN)),
-        ("EventNetwork", "anonymity", wire(AnonymityNetwork::KNOWN)),
+        ("EventNetwork", "anonymity", wire(Anonymity::KNOWN)),
         ("EventAI", "id", wire(AiAgentId::KNOWN)),
         ("EventAI", "provider", wire(AiProvider::KNOWN)),
         ("EventAI", "purpose", wire(AiPurpose::KNOWN)),
@@ -647,7 +652,7 @@ fn reads_the_golden_events() {
 
     let web = event("event_web");
     let network = web.network.as_ref().unwrap();
-    assert_eq!(network.anonymity, Some(AnonymityNetwork::None));
+    assert_eq!(network.anonymity, Some(Anonymity::None));
     assert_eq!(network.asn.as_ref().unwrap().number, 64502);
     assert_eq!(web.page.as_ref().unwrap().path, "/checkout");
     assert_eq!(web.device.platform, RiskPlatform::Web);

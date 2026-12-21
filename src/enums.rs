@@ -464,7 +464,7 @@ wire_enum! {
 wire_enum! {
     /// The kind of anonymizing network the address belongs to:
     /// [`EventNetwork::anonymity`](crate::EventNetwork::anonymity).
-    pub enum AnonymityNetwork {
+    pub enum Anonymity {
         /// A Tor exit node.
         Tor = "tor",
         /// A privacy relay.

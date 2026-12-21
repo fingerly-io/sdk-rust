@@ -249,14 +249,31 @@ async fn too_old() {
 }
 
 #[tokio::test]
-async fn an_unreadable_or_missing_time_is_too_old() {
-    for occurred_at in [None, Some("yesterday"), Some("2026-11-17T10:00:00")] {
-        let (reason, _) = refused(
-            event(occurred_at, Some("checkout"), Some("vis_1"), Some(12)),
-            VerifyOptions::new(),
-        )
-        .await;
-        assert_eq!(reason, VerifyReason::TooOld, "{occurred_at:?}");
+async fn an_unreadable_missing_or_null_time_fails_to_decode() {
+    let unreadable = ["", "yesterday", "2026-11-17T10:00:00"]
+        .map(|occurred_at| event(Some(occurred_at), Some("checkout"), Some("vis_1"), Some(12)));
+    let mut missing = event_object("req_1");
+    missing.as_object_mut().unwrap().remove("occurred_at");
+    let mut null = event_object("req_1");
+    null["occurred_at"] = serde_json::Value::Null;
+    let read = |event: serde_json::Value| {
+        let body = serde_json::json!({
+            "event": event,
+            "has_document": false,
+            "consumed_at": null,
+            "document": null,
+        });
+        Canned::json(200, body.to_string())
+    };
+    for answer in unreadable.into_iter().chain([read(missing), read(null)]) {
+        let server = TestServer::start(vec![answer, consumed()]).await;
+        let error = client(&server)
+            .events()
+            .verify("req_1", VerifyOptions::new())
+            .await
+            .unwrap_err();
+        assert!(matches!(error, Error::Decode { .. }), "{error:?}");
+        assert_eq!(consume_requests(&server), 0);
     }
 }
 

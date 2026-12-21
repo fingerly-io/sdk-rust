@@ -186,7 +186,8 @@ carry the same `EventObject` (see [Verify webhooks](#verify-webhooks)).
 
 Every key is always in the response. A key with no value is `null`, which
 reads as `None`, so `None` always means the server said there is no value; a
-response missing a key fails with `Error::Decode`. Each `None` has one
+response missing a key, or with an `occurred_at` that is not RFC 3339, fails
+with `Error::Decode`. Each `None` has one
 meaning, written on its field: `risk` and `signals` are `None` on an unscored
 event, `network` when the request had no usable address, `velocity` when
 nothing was counted, `visitor.id` when `visitor.identifiable` is false, and
@@ -241,11 +242,11 @@ if let Some(vpn) = event.signals.as_ref().and_then(|signals| signals.get(Signal:
 }
 ```
 
-`network.anonymity` is what the address is: `AnonymityNetwork::Tor`,
-`Relay`, `Vpn`, `Proxy`, `Hosting`, or `AnonymityNetwork::None` for an
-ordinary address. `signals` is what counted against the visitor under the
-project's weighting, so the two can differ: an address classified
-`AnonymityNetwork::Vpn` can still have `signals.vpn` not found.
+`network.anonymity` is what the address is: `Anonymity::Tor`, `Relay`,
+`Vpn`, `Proxy`, `Hosting`, or `Anonymity::None` for an ordinary address.
+`signals` is what counted against the visitor under the project's
+weighting, so the two can differ: an address classified `Anonymity::Vpn` can
+still have `signals.vpn` not found.
 
 ### Visitor times and counts
 
@@ -299,7 +300,7 @@ and every enum is `#[non_exhaustive]`:
 | `AttestSkippedReason` | `Attestation::attest_skipped` | `NotOffered`, `Unsupported`, `ChallengeUnavailable`, `KeyError`, `Timeout`, `Backoff`, `InstallUnavailable` |
 | `EventState` | `EventObject::state` | `Enriched`, `Unavailable` |
 | `StateReason` | `EventObject::state_reason` | `NoIpDatabase`, `ClientAddressUnusable`, `IpDatabaseNotLoaded`, `IpDatabaseRecordUnreadable`, `NoEnricherConfigured`, `Unknown` |
-| `AnonymityNetwork` | `EventNetwork::anonymity` | `Tor`, `Relay`, `Vpn`, `Proxy`, `Hosting`, `None` |
+| `Anonymity` | `EventNetwork::anonymity` | `Tor`, `Relay`, `Vpn`, `Proxy`, `Hosting`, `None` |
 | `Browser` | `EventDeviceAgent::name`, a `String` that names apps, crawlers, AI agents and tools too, so keep a default branch. Compare with `Browser::Chrome.as_str()` | `Brave`, `Chrome`, `DuckDuckGo`, `Edge`, `Firefox`, `Opera`, `Safari`, `SamsungInternet`, `TorBrowser`, `Vivaldi`, `YandexBrowser` |
 | `OperatingSystem` | `EventDevice::os` | `Android`, `ChromeOs`, `Ios`, `Linux`, `MacOs`, `Windows` |
 | `DeviceKind` | `EventDevice::kind` | `Desktop`, `Mobile`, `Tablet`, `Server` |
@@ -385,8 +386,8 @@ checks in order, stopping at the first that fails. It returns a
 `VerifyReason` with the wire value from `as_str()`:
 
 1. `not_found`: there is no such event (never issued, or past retention).
-2. `too_old`: it happened more than `max_age_seconds` ago (300 by default),
-   or its `occurred_at` cannot be read. A time in the future passes.
+2. `too_old`: it happened more than `max_age_seconds` ago (300 by default).
+   A time in the future passes.
 3. `tag_mismatch`: a `tag` was given and the event's tag is not exactly that.
    Without a `tag` this check is skipped; an empty `tag` is refused with
    `Error::Config`.
@@ -403,7 +404,9 @@ only for `not_found`.
 
 `verify` never judges the score, the level or the signals: that policy stays
 with you, on the event it returns. Any other failure is returned as an error,
-including `event_pending`, which is not a verdict.
+including `event_pending`, which is not a verdict. A read missing a key or
+with an unreadable `occurred_at` fails with `Error::Decode`, as from `get`,
+and nothing is consumed.
 
 ```rust
 use fingerly::{Error, Fingerly, Signal, SuspectLevel, VerifyOptions};

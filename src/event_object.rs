@@ -15,7 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::enums::{
     AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult,
-    AnonymityNetwork, CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventState,
+    Anonymity, CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventState,
     OperatingSystem, RateLimitScope, RefusalReason, RiskPlatform, SdkPlatform, Signal, StateReason,
     SuspectLevel, VisitorKind,
 };
@@ -31,6 +31,103 @@ where
     T: Deserialize<'de>,
 {
     Option::<T>::deserialize(deserializer)
+}
+
+/// Decodes `occurred_at`, refusing a string that is not an RFC 3339 time, so
+/// an unreadable time fails the event like any other malformed key.
+fn rfc3339<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let value = String::deserialize(deserializer)?;
+    if parse_rfc3339_nanos(&value).is_none() {
+        return Err(serde::de::Error::custom(
+            "occurred_at is not an RFC 3339 time",
+        ));
+    }
+    Ok(value)
+}
+
+/// Parses an RFC 3339 date-time into nanoseconds since the Unix epoch.
+pub(crate) fn parse_rfc3339_nanos(value: &str) -> Option<i128> {
+    let b = value.as_bytes();
+    if b.len() < 20 || !b.is_ascii() {
+        return None;
+    }
+    let digits = |range: std::ops::Range<usize>| -> Option<i64> {
+        let part = &value[range];
+        if part.bytes().all(|c| c.is_ascii_digit()) {
+            part.parse().ok()
+        } else {
+            None
+        }
+    };
+    if b[4] != b'-' || b[7] != b'-' || !matches!(b[10], b'T' | b't') || b[13] != b':' {
+        return None;
+    }
+    if b[16] != b':' {
+        return None;
+    }
+    let (year, month, day) = (digits(0..4)?, digits(5..7)?, digits(8..10)?);
+    let (hour, minute, second) = (digits(11..13)?, digits(14..16)?, digits(17..19)?);
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let month_days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    if day < 1 || day > month_days || hour > 23 || minute > 59 || second > 60 {
+        return None;
+    }
+
+    let mut rest = &value[19..];
+    let mut nanos: i128 = 0;
+    if let Some(fraction) = rest.strip_prefix('.') {
+        let len = fraction.bytes().take_while(u8::is_ascii_digit).count();
+        if len == 0 {
+            return None;
+        }
+        for (i, c) in fraction[..len].bytes().take(9).enumerate() {
+            nanos += i128::from(c - b'0') * 10i128.pow(8 - i as u32);
+        }
+        rest = &fraction[len..];
+    }
+    let offset = match rest {
+        "Z" | "z" => 0,
+        _ => {
+            let o = rest.as_bytes();
+            if o.len() != 6 || !matches!(o[0], b'+' | b'-') || o[3] != b':' {
+                return None;
+            }
+            let parse = |part: &str| -> Option<i64> {
+                if part.bytes().all(|c| c.is_ascii_digit()) {
+                    part.parse().ok()
+                } else {
+                    None
+                }
+            };
+            let (hours, minutes) = (parse(&rest[1..3])?, parse(&rest[4..6])?);
+            if hours > 23 || minutes > 59 {
+                return None;
+            }
+            let sign = if o[0] == b'-' { -1 } else { 1 };
+            sign * (hours * 3600 + minutes * 60)
+        }
+    };
+
+    let days = days_from_civil(year, month, day);
+    let seconds = days * 86_400 + hour * 3600 + minute * 60 + second - offset;
+    Some(i128::from(seconds) * 1_000_000_000 + nanos)
+}
+
+/// Days since the Unix epoch of a proleptic Gregorian date, after Howard
+/// Hinnant's algorithm. `month` is 1 to 12.
+pub(crate) fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
 }
 
 /// One identification.
@@ -56,7 +153,8 @@ pub struct EventObject {
     /// The project of the key that sent the report, as a UUID string.
     pub project_id: String,
     /// When the identification happened, RFC 3339 in UTC with milliseconds,
-    /// exactly as the API sent it.
+    /// exactly as the API sent it. An event whose time is not RFC 3339 fails
+    /// to decode.
     pub occurred_at: String,
     /// The environment of the key that sent the report.
     pub environment: Environment,
@@ -108,6 +206,7 @@ pub struct EventObject {
 struct EventObjectWire {
     request_id: String,
     project_id: String,
+    #[serde(deserialize_with = "rfc3339")]
     occurred_at: String,
     environment: Environment,
     #[serde(deserialize_with = "nullable")]
@@ -173,8 +272,9 @@ impl EventObject {
 
     /// [`occurred_at`](Self::occurred_at) parsed as an RFC 3339 timestamp.
     ///
-    /// The string is kept as the source of truth, so an unparsable timestamp
-    /// is an error here rather than a decode failure for the whole event.
+    /// The string is kept as the source of truth; a decoded event's time
+    /// always parses, so an error here means the field was changed after
+    /// decoding.
     #[cfg(feature = "time")]
     #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
     pub fn occurred_at_time(&self) -> crate::Result<time::OffsetDateTime> {
@@ -613,13 +713,13 @@ pub struct EventNetwork {
     #[serde(deserialize_with = "nullable")]
     pub location: Option<EventLocation>,
     /// The kind of anonymizing network the address belongs to, such as
-    /// [`AnonymityNetwork::Vpn`], or [`AnonymityNetwork::None`] for an
+    /// [`Anonymity::Vpn`], or [`Anonymity::None`] for an
     /// ordinary one. `None` when the address could not be classified.
     ///
     /// This is what the address is. Whether it counted against the visitor
     /// is in [`EventObject::signals`], which follows the project's weighting.
     #[serde(deserialize_with = "nullable")]
-    pub anonymity: Option<AnonymityNetwork>,
+    pub anonymity: Option<Anonymity>,
 }
 
 /// The autonomous system the address belongs to.
@@ -807,4 +907,49 @@ pub struct EventList {
     /// out.
     #[serde(skip)]
     pub raw: serde_json::Value,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SECOND: i128 = 1_000_000_000;
+
+    #[test]
+    fn parses_rfc3339() {
+        assert_eq!(parse_rfc3339_nanos("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(
+            parse_rfc3339_nanos("2016-02-29T12:00:00Z"),
+            Some(1_456_747_200 * SECOND)
+        );
+        assert_eq!(
+            parse_rfc3339_nanos("2016-02-29T14:30:00+02:30"),
+            Some(1_456_747_200 * SECOND)
+        );
+        assert_eq!(
+            parse_rfc3339_nanos("2016-02-29t09:00:00.5-03:00"),
+            Some(1_456_747_200 * SECOND + SECOND / 2)
+        );
+        assert_eq!(
+            parse_rfc3339_nanos("1970-01-01T00:00:00.1234567891Z"),
+            Some(123_456_789)
+        );
+        for invalid in [
+            "",
+            "soon",
+            "2026-11-17",
+            "2026-11-17 10:00:00Z",
+            "2026-11-17T10:00:00",
+            "2026-02-29T10:00:00Z",
+            "2026-13-01T10:00:00Z",
+            "2026-11-17T24:00:00Z",
+            "2026-11-17T10:00:00.Z",
+            "2026-11-17T10:00:00+0200",
+            "2026-11-17T10:00:00+24:00",
+            "+026-11-17T10:00:00Z",
+            "2026-11-17T10:00:00Zjunk",
+        ] {
+            assert_eq!(parse_rfc3339_nanos(invalid), None, "{invalid:?}");
+        }
+    }
 }

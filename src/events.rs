@@ -277,8 +277,7 @@ impl EventsClient {
     ///
     /// 1. [`VerifyReason::NotFound`]: there is no such event.
     /// 2. [`VerifyReason::TooOld`]: it happened more than
-    ///    [`max_age_seconds`](VerifyOptions::max_age_seconds) ago, or its time
-    ///    cannot be read.
+    ///    [`max_age_seconds`](VerifyOptions::max_age_seconds) ago.
     /// 3. [`VerifyReason::TagMismatch`]: a [`tag`](VerifyOptions::tag) was
     ///    given and the event's tag is not exactly that.
     /// 4. [`VerifyReason::Unidentifiable`]: the event's
@@ -291,7 +290,9 @@ impl EventsClient {
     ///
     /// The score, level and signals are never judged here: that policy is
     /// the caller's, on the returned [`Verification::event`]. Any other
-    /// failure, a pending event included, is returned as an error.
+    /// failure, a pending event included, is returned as an error; a read
+    /// missing a key or with an unreadable `occurred_at` is
+    /// [`Error::Decode`], as from [`get`](Self::get), and nothing is consumed.
     ///
     /// ```no_run
     /// # async fn run(fingerly: fingerly::Fingerly) -> fingerly::Result<()> {
@@ -505,87 +506,12 @@ fn now_nanos() -> i128 {
     }
 }
 
-/// True when `occurred_at` is more than `max_age` seconds before `now`, or
-/// cannot be read. A time in the future is not too old.
+/// True when `occurred_at` is more than `max_age` seconds before `now`. A
+/// time in the future is not too old. Decoding already refused a time that
+/// does not parse.
 fn is_too_old(occurred_at: &str, max_age: u64, now: i128) -> bool {
-    match parse_rfc3339_nanos(occurred_at) {
-        Some(at) => now - at > i128::from(max_age) * 1_000_000_000,
-        None => true,
-    }
-}
-
-/// Parses an RFC 3339 date-time into nanoseconds since the Unix epoch.
-fn parse_rfc3339_nanos(value: &str) -> Option<i128> {
-    let b = value.as_bytes();
-    if b.len() < 20 || !b.is_ascii() {
-        return None;
-    }
-    let digits = |range: std::ops::Range<usize>| -> Option<i64> {
-        let part = &value[range];
-        if part.bytes().all(|c| c.is_ascii_digit()) {
-            part.parse().ok()
-        } else {
-            None
-        }
-    };
-    if b[4] != b'-' || b[7] != b'-' || !matches!(b[10], b'T' | b't') || b[13] != b':' {
-        return None;
-    }
-    if b[16] != b':' {
-        return None;
-    }
-    let (year, month, day) = (digits(0..4)?, digits(5..7)?, digits(8..10)?);
-    let (hour, minute, second) = (digits(11..13)?, digits(14..16)?, digits(17..19)?);
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let month_days = match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 if leap => 29,
-        2 => 28,
-        _ => return None,
-    };
-    if day < 1 || day > month_days || hour > 23 || minute > 59 || second > 60 {
-        return None;
-    }
-
-    let mut rest = &value[19..];
-    let mut nanos: i128 = 0;
-    if let Some(fraction) = rest.strip_prefix('.') {
-        let len = fraction.bytes().take_while(u8::is_ascii_digit).count();
-        if len == 0 {
-            return None;
-        }
-        for (i, c) in fraction[..len].bytes().take(9).enumerate() {
-            nanos += i128::from(c - b'0') * 10i128.pow(8 - i as u32);
-        }
-        rest = &fraction[len..];
-    }
-    let offset = match rest {
-        "Z" | "z" => 0,
-        _ => {
-            let o = rest.as_bytes();
-            if o.len() != 6 || !matches!(o[0], b'+' | b'-') || o[3] != b':' {
-                return None;
-            }
-            let parse = |part: &str| -> Option<i64> {
-                if part.bytes().all(|c| c.is_ascii_digit()) {
-                    part.parse().ok()
-                } else {
-                    None
-                }
-            };
-            let (hours, minutes) = (parse(&rest[1..3])?, parse(&rest[4..6])?);
-            if hours > 23 || minutes > 59 {
-                return None;
-            }
-            let sign = if o[0] == b'-' { -1 } else { 1 };
-            sign * (hours * 3600 + minutes * 60)
-        }
-    };
-
-    let days = crate::transport::days_from_civil(year, month, day);
-    let seconds = days * 86_400 + hour * 3600 + minute * 60 + second - offset;
-    Some(i128::from(seconds) * 1_000_000_000 + nanos)
+    crate::event_object::parse_rfc3339_nanos(occurred_at)
+        .is_some_and(|at| now - at > i128::from(max_age) * 1_000_000_000)
 }
 
 /// The escaped path of one event, `/events/{request_id}`.
@@ -650,53 +576,11 @@ fn rfc3339(value: time::OffsetDateTime, name: &str) -> Result<String> {
 mod tests {
     use super::*;
 
-    const SECOND: i128 = 1_000_000_000;
-
-    #[test]
-    fn parses_rfc3339() {
-        assert_eq!(parse_rfc3339_nanos("1970-01-01T00:00:00Z"), Some(0));
-        assert_eq!(
-            parse_rfc3339_nanos("2016-02-29T12:00:00Z"),
-            Some(1_456_747_200 * SECOND)
-        );
-        assert_eq!(
-            parse_rfc3339_nanos("2016-02-29T14:30:00+02:30"),
-            Some(1_456_747_200 * SECOND)
-        );
-        assert_eq!(
-            parse_rfc3339_nanos("2016-02-29t09:00:00.5-03:00"),
-            Some(1_456_747_200 * SECOND + SECOND / 2)
-        );
-        assert_eq!(
-            parse_rfc3339_nanos("1970-01-01T00:00:00.1234567891Z"),
-            Some(123_456_789)
-        );
-        for invalid in [
-            "",
-            "soon",
-            "2026-11-17",
-            "2026-11-17 10:00:00Z",
-            "2026-11-17T10:00:00",
-            "2026-02-29T10:00:00Z",
-            "2026-13-01T10:00:00Z",
-            "2026-11-17T24:00:00Z",
-            "2026-11-17T10:00:00.Z",
-            "2026-11-17T10:00:00+0200",
-            "2026-11-17T10:00:00+24:00",
-            "+026-11-17T10:00:00Z",
-            "2026-11-17T10:00:00Zjunk",
-        ] {
-            assert_eq!(parse_rfc3339_nanos(invalid), None, "{invalid:?}");
-        }
-    }
-
     #[test]
     fn measures_age_against_now() {
-        let now = parse_rfc3339_nanos("2026-11-17T10:05:00Z").unwrap();
+        let now = crate::event_object::parse_rfc3339_nanos("2026-11-17T10:05:00Z").unwrap();
         assert!(!is_too_old("2026-11-17T10:00:00Z", 300, now));
         assert!(is_too_old("2026-11-17T09:59:59.9Z", 300, now));
         assert!(!is_too_old("2026-11-17T11:00:00Z", 300, now));
-        assert!(is_too_old("not a time", 300, now));
-        assert!(is_too_old("", 300, now));
     }
 }

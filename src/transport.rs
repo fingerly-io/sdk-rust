@@ -425,20 +425,9 @@ fn parse_imf_fixdate(value: &str) -> Option<u64> {
     {
         return None;
     }
-    let days = days_from_civil(year, month, day as i64);
+    let days = crate::event_object::days_from_civil(year, month, day as i64);
     let seconds = days * 86_400 + (hour * 3600 + minute * 60 + second) as i64;
     u64::try_from(seconds).ok()
-}
-
-/// Days since the Unix epoch of a proleptic Gregorian date, after Howard
-/// Hinnant's algorithm. `month` is 1 to 12.
-pub(crate) fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }
 
 #[cfg(test)]

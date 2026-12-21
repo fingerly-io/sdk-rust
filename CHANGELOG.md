@@ -14,9 +14,9 @@
   `identification.completed` and `visitor.suspect`, `WebhookData::Refusal`
   for `identification.refused`, and the raw JSON for any other type.
 - `verify` reads `visitor.identifiable` and `risk`.
-- New constants: `StateReason`, `AnonymityNetwork::None`, and the
-  instrumentation group and signal, `Signal::InstrumentationDetected` and
-  `Signal::Instrumentation`.
+- New constants: `StateReason`, `Anonymity` (with `Anonymity::None` for an
+  ordinary address), and the instrumentation group and signal,
+  `Signal::InstrumentationDetected` and `Signal::Instrumentation`.
 - The crate follows semantic versioning from this release.
 
 ## 0.9.0

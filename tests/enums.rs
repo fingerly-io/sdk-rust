@@ -3,11 +3,10 @@
 
 use fingerly::{
     AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult,
-    AnonymityNetwork, AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus,
-    Browser, CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventFiredSignal,
-    EventState, OperatingSystem, RateLimitScope, RefusalReason, RiskPlatform, RiskSource,
-    SdkPlatform, Signal, StateReason, SuspectLevel, VisitorKind, WebhookEnvironment,
-    WebhookEventType,
+    Anonymity, AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus, Browser,
+    CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventFiredSignal, EventState,
+    OperatingSystem, RateLimitScope, RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal,
+    StateReason, SuspectLevel, VisitorKind, WebhookEnvironment, WebhookEventType,
 };
 
 /// Every known variant's wire value, in declaration order, and each one
@@ -167,7 +166,7 @@ fn other_wire_values() {
         ],
     );
     assert_wire(
-        AnonymityNetwork::KNOWN,
+        Anonymity::KNOWN,
         &["tor", "relay", "vpn", "proxy", "hosting", "none"],
     );
     assert_wire(

@@ -94,10 +94,10 @@ pub use crate::sightings::{
 
 pub use crate::enums::{
     AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult,
-    AnonymityNetwork, AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus,
-    Browser, CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventState,
-    OperatingSystem, RateLimitScope, RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal,
-    StateReason, SuspectLevel, VisitorKind, WebhookEnvironment, WebhookEventType,
+    Anonymity, AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus, Browser,
+    CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventState, OperatingSystem,
+    RateLimitScope, RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal, StateReason,
+    SuspectLevel, VisitorKind, WebhookEnvironment, WebhookEventType,
 };
 pub use crate::errors::{ApiError, Error, Result};
 pub use crate::event_object::{

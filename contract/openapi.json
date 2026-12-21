@@ -1388,117 +1388,376 @@
       },
       "EventSignals": {
         "additionalProperties": {
-          "$ref": "#/components/schemas/EventSignalGroup"
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/EventSignalGroup"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
-        "description": "One entry per signal group, every group on every event. A group added later appears as one more key with the same shape.",
+        "description": "One key per signal group on every event; a group the event did not record is null. A group added later appears as one more key with the same shape.",
         "properties": {
           "active_call": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "android_emulator": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "attestation_failed": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "attestation_missing": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "bootloader_unlocked": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "bot": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "browser_tampering": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "cloned_app": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "custom_root_ca": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "datacenter_proxy": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "developer_tools": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "device_farm": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "device_inconsistent": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "embedded_web_view": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "fingerprint_suppressed": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "high_activity": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "identity_obfuscated": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "incognito_mode": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "instrumentation_detected": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ios_simulator": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ip_blocklist": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ip_reputation": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "jailbroken_device": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "location_spoofing": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "mitm_attack": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "network_anomaly": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "privacy_settings": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "private_profile": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "remote_control": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "report_incomplete": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "residential_proxy": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rooted_device": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "secondary_user_profile": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tor": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "virtual_machine": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "vpn": {
-            "$ref": "#/components/schemas/EventSignalGroup"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSignalGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2495,7 +2754,9 @@
               "origin_not_allowed",
               "app_not_configured",
               "organization_suspended",
-              "billing_blocked"
+              "billing_blocked",
+              "expired_key",
+              "revoked_key"
             ],
             "type": "string"
           },

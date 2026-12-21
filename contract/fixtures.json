@@ -1995,7 +1995,7 @@
         "type": "identification.completed",
         "version": 1,
         "organization_id": "0199a963-e400-7000-8000-0000000000e1",
-        "environment": "production",
+        "environment": "live",
         "created_at": "2026-09-17T12:00:00Z",
         "data": {
           "request_id": "01a0a84b-e6a2-7c09-9f51-0b3d7a26c8e4",
@@ -2343,7 +2343,7 @@
         "type": "visitor.suspect",
         "version": 1,
         "organization_id": "0199a963-e400-7000-8000-0000000000e1",
-        "environment": "production",
+        "environment": "live",
         "created_at": "2026-09-17T12:00:00Z",
         "data": {
           "request_id": "01a0a84b-e6a2-7c09-9f51-0b3d7a26c8e4",
@@ -2708,7 +2708,7 @@
         "type": "identification.refused",
         "version": 1,
         "organization_id": "0199a963-e400-7000-8000-0000000000e1",
-        "environment": "production",
+        "environment": "live",
         "created_at": "2026-09-17T12:00:00Z",
         "data": {
           "request_id": "0199a963-e400-7000-8000-0000000000c1",
