@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0
+
+- Events are read in one grouped shape, the event object (`EventObject`):
+  `visitor`, `risk`, `signals`, `device`, `sdk`, `network` and `velocity`
+  beside the request's own keys. `events().get` returns an `EventRead`
+  (`event`, `has_document`, `consumed_at`, `document`) and `events().list` an
+  `EventList` (`rows`, `page`, `page_size`).
+- Every key is required and a `null` reads as `None`, so `None` always means
+  the server sent no value. Unknown keys stay in `raw`, unknown groups in
+  `EventSignals::other`, and unknown enum values in `Other`.
+- `parse_webhook` decodes a delivery: `WebhookData::Event` for
+  `identification.completed` and `visitor.suspect`, `WebhookData::Refusal`
+  for `identification.refused`, and the raw JSON for any other type.
+- `verify` reads `visitor.identifiable` and `risk`.
+- New constants: `StateReason`, `AnonymityNetwork::None`, and the
+  instrumentation group and signal, `Signal::InstrumentationDetected` and
+  `Signal::Instrumentation`.
+- The crate follows semantic versioning from this release.
+
 ## 0.9.0
 
 - `Event::checks` says what each signal group's check answered on the event,
