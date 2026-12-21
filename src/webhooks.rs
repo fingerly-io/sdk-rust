@@ -1,4 +1,4 @@
-//! Webhook signature verification.
+//! Webhook signature verification and parsing.
 //!
 //! This module needs neither an HTTP stack nor an async runtime, so it is
 //! available even with default features turned off.
@@ -9,6 +9,7 @@ use hmac::{Hmac, Mac};
 use serde::Deserialize;
 
 use crate::enums::{WebhookEnvironment, WebhookEventType};
+use crate::event_object::{EventObject, Refusal};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 
@@ -23,35 +24,152 @@ const DIGEST_HEX_LEN: usize = 64;
 /// a header with thousands is someone making the receiver compare each.
 const MAX_SIGNATURES: usize = 32;
 
-/// The envelope every webhook delivery shares.
+/// One webhook delivery: the envelope every delivery shares, with its
+/// [`data`](Self::data) decoded by [`event_type`](Self::event_type).
 ///
-/// `data` is left as raw JSON, so a new event type needs no SDK upgrade.
-/// Deserialise it into the shape that event documents.
-#[derive(Clone, Debug, Default, Deserialize)]
+/// Read it with [`parse_webhook`] after [`verify_webhook`] accepted the body.
+#[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct WebhookEvent {
-    /// Identifies this delivery. Persist it to deduplicate: a webhook may
-    /// arrive more than once.
+    /// Identifies this delivery; the same on every retry of it. Persist it to
+    /// deduplicate: a webhook may arrive more than once.
     pub id: String,
     /// The event name, such as [`WebhookEventType::IdentificationCompleted`].
-    #[serde(rename = "type")]
     pub event_type: WebhookEventType,
-    /// The envelope version.
-    #[serde(default)]
+    /// The envelope version, `1`.
     pub version: i64,
     /// The organisation the event belongs to.
-    #[serde(default)]
     pub organization_id: String,
     /// [`WebhookEnvironment::Live`] for production keys and
     /// [`WebhookEnvironment::Test`] for every other environment.
-    #[serde(default)]
     pub environment: WebhookEnvironment,
-    /// When Fingerly recorded the event, as RFC 3339.
-    #[serde(default)]
+    /// When the event happened, as RFC 3339.
     pub created_at: String,
     /// The event-specific payload.
-    #[serde(default)]
-    pub data: serde_json::Value,
+    pub data: WebhookData,
+    /// The delivery exactly as it arrived.
+    pub raw: serde_json::Value,
+}
+
+/// The payload of a [`WebhookEvent`], by its type.
+///
+/// ```
+/// use fingerly::{SuspectLevel, WebhookData};
+///
+/// # fn handle(data: WebhookData) {
+/// match data {
+///     WebhookData::Event(event) => {
+///         if event.risk.as_ref().is_some_and(|risk| risk.level == SuspectLevel::High) {
+///             /* review the visitor */
+///         }
+///     }
+///     WebhookData::Refusal(refusal) => println!("refused: {}", refusal.reason),
+///     // A type this build does not model, such as a billing event.
+///     _ => {}
+/// }
+/// # }
+/// ```
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub enum WebhookData {
+    /// The event object, for [`WebhookEventType::IdentificationCompleted`]
+    /// and [`WebhookEventType::VisitorSuspect`]; the same object the event
+    /// read answers.
+    Event(Box<EventObject>),
+    /// The refused request, for [`WebhookEventType::IdentificationRefused`].
+    Refusal(Box<Refusal>),
+    /// Any other type's payload, as raw JSON, so a new event type needs no
+    /// SDK upgrade.
+    Other(serde_json::Value),
+}
+
+impl Default for WebhookData {
+    fn default() -> Self {
+        WebhookData::Other(serde_json::Value::Null)
+    }
+}
+
+impl WebhookData {
+    /// The event object, for an identification or suspect webhook.
+    pub fn event(&self) -> Option<&EventObject> {
+        match self {
+            WebhookData::Event(event) => Some(&**event),
+            _ => None,
+        }
+    }
+
+    /// The refusal, for an `identification.refused` webhook.
+    pub fn refusal(&self) -> Option<&Refusal> {
+        match self {
+            WebhookData::Refusal(refusal) => Some(&**refusal),
+            _ => None,
+        }
+    }
+}
+
+/// The envelope as it is on the wire, before `data` is decoded by type.
+#[derive(Deserialize)]
+struct Envelope {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: WebhookEventType,
+    version: i64,
+    organization_id: String,
+    environment: WebhookEnvironment,
+    created_at: String,
+    data: serde_json::Value,
+}
+
+impl<'de> Deserialize<'de> for WebhookEvent {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error as _;
+
+        let raw = serde_json::Value::deserialize(deserializer)?;
+        let envelope = Envelope::deserialize(&raw).map_err(D::Error::custom)?;
+        let data = match envelope.event_type {
+            WebhookEventType::IdentificationCompleted | WebhookEventType::VisitorSuspect => {
+                WebhookData::Event(Box::new(
+                    EventObject::deserialize(&envelope.data)
+                        .map_err(|error| D::Error::custom(format!("data: {error}")))?,
+                ))
+            }
+            WebhookEventType::IdentificationRefused => WebhookData::Refusal(Box::new(
+                Refusal::deserialize(&envelope.data)
+                    .map_err(|error| D::Error::custom(format!("data: {error}")))?,
+            )),
+            _ => WebhookData::Other(envelope.data),
+        };
+        Ok(WebhookEvent {
+            id: envelope.id,
+            event_type: envelope.event_type,
+            version: envelope.version,
+            organization_id: envelope.organization_id,
+            environment: envelope.environment,
+            created_at: envelope.created_at,
+            data,
+            raw,
+        })
+    }
+}
+
+/// Decodes a webhook delivery's body into a [`WebhookEvent`].
+///
+/// Verify the body with [`verify_webhook`] first: parsing proves nothing about
+/// who sent it. A body that is not a delivery, or whose `data` does not have
+/// the shape its type names, is [`Error::Decode`](crate::Error::Decode).
+///
+/// ```
+/// use fingerly::{parse_webhook, WebhookData};
+///
+/// let body = br#"{"id":"evt_1","type":"usage.daily_settled","version":1,
+///     "organization_id":"org_1","environment":"live",
+///     "created_at":"2026-09-17T12:00:00Z","data":{"day":"2026-09-16"}}"#;
+/// let delivery = parse_webhook(body).unwrap();
+/// assert!(matches!(delivery.data, WebhookData::Other(_)));
+/// ```
+pub fn parse_webhook(payload: &[u8]) -> crate::Result<WebhookEvent> {
+    serde_json::from_slice(payload)
+        .map_err(|error| crate::Error::decode(format!("webhook: {error}")))
 }
 
 /// Verifies a webhook delivery against the raw request body.

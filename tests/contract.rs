@@ -4,7 +4,7 @@
 //! sibling repositories. Refresh it with:
 //!
 //! ```sh
-//! cargo run --example sync_contract
+//! FINGERLY_CONTRACT_DIR=../../contract cargo run --example sync_contract
 //! ```
 
 mod common;
@@ -14,10 +14,12 @@ use std::time::Duration;
 
 use common::{Canned, TestServer, SECRET_KEY};
 use fingerly::{
-    AgentSighting, AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod,
-    AiVerificationResult, AttestSkippedReason, Attestation, AttestationState, AttestationStatus,
-    Check, CheckReason, CheckResult, Checks, Confidence, Error, Event, EventListParams, Fingerly,
-    Signal, Velocity, VisitorKind, VisitorTimes, WebhookVerifier,
+    parse_webhook, AgentSighting, AiAgentId, AiProvider, AiPurpose, AiRuntime,
+    AiVerificationMethod, AiVerificationResult, AnonymityNetwork, AttestSkippedReason, Attestation,
+    AttestationState, AttestationStatus, CheckReason, CheckResult, Confidence, DeviceKind,
+    Environment, Error, EventDocument, EventListParams, EventObject, EventSignals, EventState,
+    Fingerly, OperatingSystem, RefusalReason, RiskPlatform, SdkPlatform, Signal, StateReason,
+    SuspectLevel, VisitorKind, WebhookData, WebhookEventType, WebhookVerifier,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -28,12 +30,13 @@ fn contract_dir() -> PathBuf {
 
 #[derive(Deserialize)]
 struct Fixtures {
+    schema: u32,
     groups: Vec<String>,
     responses: Vec<ResponseFixture>,
     webhooks: Vec<WebhookFixture>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct ResponseFixture {
     name: String,
     schema: String,
@@ -56,6 +59,28 @@ fn fixtures() -> Fixtures {
     serde_json::from_slice(&raw).expect("decode fixtures.json")
 }
 
+fn openapi() -> serde_json::Value {
+    let raw = std::fs::read(contract_dir().join("openapi.json")).expect("read openapi.json");
+    serde_json::from_slice(&raw).expect("decode openapi.json")
+}
+
+/// A schema property's closed set, without the `null` a nullable key adds.
+fn enum_of(openapi: &serde_json::Value, schema: &str, property: &str) -> Vec<String> {
+    openapi["components"]["schemas"][schema]["properties"][property]["enum"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{schema}.{property} has no enum"))
+        .iter()
+        .filter_map(|value| value.as_str().map(str::to_owned))
+        .collect()
+}
+
+fn wire<T: AsRef<str>>(known: &[T]) -> Vec<String> {
+    known
+        .iter()
+        .map(|value| value.as_ref().to_owned())
+        .collect()
+}
+
 /// Answers with a fixture body exactly as the server recorded it.
 async fn serving(fixture: &ResponseFixture) -> TestServer {
     TestServer::always(Canned::json(fixture.status, fixture.body.to_string())).await
@@ -67,6 +92,14 @@ fn client(server: &TestServer) -> Fingerly {
         .allow_insecure_loopback(true)
         .build()
         .unwrap()
+}
+
+fn response_fixture(name: &str) -> ResponseFixture {
+    fixtures()
+        .responses
+        .into_iter()
+        .find(|f| f.name == name)
+        .unwrap_or_else(|| panic!("the snapshot records no {name} fixture"))
 }
 
 /// The snapshot must be the one the server recorded, or the tests below prove
@@ -92,104 +125,509 @@ fn the_snapshot_matches_its_manifest() {
     }
 }
 
+/// What every decoded event object must agree with in its own body: the
+/// null rules of the contract, read through the typed fields.
+fn check_event(name: &str, event: &EventObject, body: &serde_json::Value) {
+    assert_eq!(event.request_id, body["request_id"], "{name}");
+    assert_eq!(event.project_id, body["project_id"], "{name}");
+    assert_eq!(event.occurred_at, body["occurred_at"], "{name}");
+    assert_eq!(event.tag.as_deref(), body["tag"].as_str(), "{name}");
+    assert_eq!(event.origin.as_deref(), body["origin"].as_str(), "{name}");
+    assert_eq!(event.state, body["state"].as_str().unwrap(), "{name}");
+    assert_eq!(
+        event.state_reason.is_some(),
+        event.state == EventState::Unavailable,
+        "{name}: state_reason is set exactly when the event is unavailable"
+    );
+
+    // An unidentifiable visitor has no id; an identifiable one always has.
+    assert_eq!(
+        event.is_identifiable(),
+        body["visitor"]["identifiable"],
+        "{name}"
+    );
+    assert_eq!(
+        event.visitor.id.is_some(),
+        event.visitor.identifiable,
+        "{name}"
+    );
+    assert_eq!(
+        event.visitor.ai.is_some(),
+        event.visitor.kind == VisitorKind::AiBot,
+        "{name}"
+    );
+
+    // An unscored event has no score, and is never read as zero.
+    match &body["risk"] {
+        serde_json::Value::Null => {
+            assert_eq!(event.score(), None, "{name}");
+            assert!(event.signals.is_none(), "{name}");
+        }
+        risk => assert_eq!(
+            event.score().map(u64::from),
+            risk["score"].as_u64(),
+            "{name}"
+        ),
+    }
+
+    if let Some(signals) = &event.signals {
+        let mut complete = true;
+        let mut sum = 0i64;
+        for (group, entry) in signals.iter() {
+            let Some(entry) = entry else {
+                complete = false;
+                assert!(body["signals"][group].is_null(), "{name}: {group}");
+                continue;
+            };
+            assert_eq!(
+                entry.is_found(),
+                !entry.fired.is_empty(),
+                "{name}: {group} is found exactly when a signal fired"
+            );
+            assert_eq!(
+                entry.reason.is_some(),
+                entry.result == CheckResult::NotChecked,
+                "{name}: {group}"
+            );
+            sum += entry.fired.iter().map(|f| i64::from(f.weight)).sum::<i64>();
+        }
+        if complete {
+            let risk = event.risk.as_ref().expect("a scored event has risk");
+            assert_eq!(i64::from(risk.score), sum.min(65_535), "{name}");
+        }
+    }
+
+    // The object as it arrived is kept whole.
+    assert_eq!(&event.raw, body, "{name}");
+
+    // Every key this build knows serialises back exactly as it arrived; only
+    // keys it does not know are left out.
+    let mut known = body.clone();
+    known.as_object_mut().unwrap().retain(|key, _| {
+        [
+            "request_id",
+            "project_id",
+            "occurred_at",
+            "environment",
+            "origin",
+            "tag",
+            "state",
+            "state_reason",
+            "page",
+            "visitor",
+            "risk",
+            "signals",
+            "device",
+            "sdk",
+            "network",
+            "velocity",
+        ]
+        .contains(&key.as_str())
+    });
+    assert_eq!(
+        serde_json::to_value(event).unwrap(),
+        known,
+        "{name}: a key was not modelled"
+    );
+}
+
+/// Every fixture in the snapshot is read here, each by the SDK path that
+/// reads its shape. A fixture of a shape this test does not know fails it,
+/// so a new fixture cannot go untested.
 #[tokio::test]
-async fn reads_every_event_fixture() {
+async fn reads_every_fixture() {
     let fixtures = fixtures();
-    let events: Vec<_> = fixtures
-        .responses
-        .iter()
-        .filter(|f| f.schema == "SDKEventOut")
-        .collect();
-    assert!(!events.is_empty(), "the snapshot records no event fixtures");
+    assert_eq!(fixtures.schema, 2, "the fixtures changed shape");
+    assert!(!fixtures.responses.is_empty());
 
-    for fixture in events {
-        let server = serving(fixture).await;
-        let event = client(&server)
-            .events()
-            .get("req_1")
-            .await
-            .unwrap_or_else(|error| panic!("{}: {error}", fixture.name));
-
-        assert_eq!(event.request_id, fixture.body["request_id"]);
-        assert_eq!(event.visitor_id, fixture.body["visitor_id"]);
-        assert!(!event.occurred_at.is_empty(), "{}", fixture.name);
-        assert_eq!(
-            event.project_id.as_deref(),
-            fixture.body.get("project_id").and_then(|p| p.as_str()),
-            "{}",
-            fixture.name
-        );
-
-        // A fixture without a score must not decode as zero.
-        match fixture.body.get("suspect_score") {
-            None | Some(serde_json::Value::Null) => assert_eq!(
-                event.score(),
-                None,
-                "{} decoded an unscored event as a number",
-                fixture.name
-            ),
-            Some(score) => assert_eq!(
-                event.score().map(i64::from),
-                score.as_i64(),
-                "{}",
-                fixture.name
-            ),
+    for fixture in &fixtures.responses {
+        let name = fixture.name.as_str();
+        let body = &fixture.body;
+        match fixture.schema.as_str() {
+            "EventObject" => {
+                let event: EventObject = serde_json::from_value(body.clone())
+                    .unwrap_or_else(|error| panic!("{name}: {error}"));
+                check_event(name, &event, body);
+            }
+            "EventReadOut" => {
+                let server = serving(fixture).await;
+                let read = client(&server)
+                    .events()
+                    .get("req_1")
+                    .await
+                    .unwrap_or_else(|error| panic!("{name}: {error}"));
+                check_event(name, &read.event, &body["event"]);
+                assert_eq!(read.has_document, body["has_document"], "{name}");
+                assert_eq!(
+                    read.consumed_at.as_deref(),
+                    body["consumed_at"].as_str(),
+                    "{name}"
+                );
+                assert_eq!(read.document.is_some(), !body["document"].is_null());
+                if let Some(document) = read.parse_document().unwrap() {
+                    assert_eq!(document.request_id, read.event.request_id, "{name}");
+                }
+                assert_eq!(&read.raw, body, "{name}");
+            }
+            "EventListOut" => {
+                let server = serving(fixture).await;
+                let list = client(&server)
+                    .events()
+                    .list(EventListParams::new())
+                    .await
+                    .unwrap_or_else(|error| panic!("{name}: {error}"));
+                assert_eq!(list.page, body["page"].as_i64().unwrap(), "{name}");
+                assert_eq!(list.page_size, body["page_size"].as_i64().unwrap());
+                let rows = body["rows"].as_array().unwrap();
+                assert_eq!(list.rows.len(), rows.len(), "{name}");
+                for (row, expected) in list.rows.iter().zip(rows) {
+                    check_event(name, row, expected);
+                }
+            }
+            "WebhookEnvelope" => {
+                let delivery = parse_webhook(body.to_string().as_bytes())
+                    .unwrap_or_else(|error| panic!("{name}: {error}"));
+                assert_eq!(delivery.id, body["id"], "{name}");
+                assert_eq!(delivery.event_type, body["type"].as_str().unwrap());
+                match (&delivery.event_type, &delivery.data) {
+                    (
+                        WebhookEventType::IdentificationCompleted
+                        | WebhookEventType::VisitorSuspect,
+                        WebhookData::Event(event),
+                    ) => check_event(name, event, &body["data"]),
+                    (WebhookEventType::IdentificationRefused, WebhookData::Refusal(refusal)) => {
+                        assert_eq!(refusal.request_id, body["data"]["request_id"]);
+                        assert_eq!(refusal.reason, body["data"]["reason"].as_str().unwrap());
+                        assert_eq!(refusal.raw, body["data"]);
+                    }
+                    (event_type, data) => panic!("{name}: {event_type} decoded as {data:?}"),
+                }
+            }
+            // The answer /identify gives a secret key called directly. The
+            // SDK has no identify call, but the event inside is the event
+            // object, and a replay has none.
+            "IdentifyBackendOut" => {
+                let event: Option<EventObject> = serde_json::from_value(body["event"].clone())
+                    .unwrap_or_else(|error| panic!("{name}: {error}"));
+                match event {
+                    Some(event) => check_event(name, &event, &body["event"]),
+                    None => assert_eq!(body["duplicate"], true, "{name}"),
+                }
+            }
+            // The client contract and its flat fallback: what browsers and
+            // apps read from /identify and /ingest. A server SDK reads events
+            // instead, so there is nothing of its own to decode.
+            "IdentifyOut" | "IdentifyLegacyFlat" => {
+                assert!(name.starts_with("identify_"), "{name}");
+                assert!(body["request_id"].is_string(), "{name}");
+            }
+            "AgentSightingsOut" => assert_eq!(name, "agent_sightings"),
+            // Read by maps_every_error_fixture.
+            "ErrorResponse" => assert!(fixture.status >= 400, "{name}"),
+            other => panic!("{name}: no test reads fixtures of schema {other}"),
         }
-        // The archived submission stays opaque rather than becoming a second
-        // public contract.
-        assert_eq!(
-            event.document.is_some(),
-            fixture.body.get("document").is_some_and(|d| !d.is_null()),
-            "{}",
-            fixture.name
-        );
-        assert_eq!(
-            event.reason.as_deref(),
-            fixture.body.get("reason").and_then(|r| r.as_str()),
-            "{}",
-            fixture.name
-        );
-        assert_eq!(
-            event.is_identifiable(),
-            !event.visitor_id.is_empty(),
-            "{}",
-            fixture.name
-        );
-        if event.document.is_some() {
-            let parsed = event
-                .parse_document()
-                .unwrap_or_else(|error| panic!("{}: {error}", fixture.name))
-                .expect("parsed document");
-            assert_eq!(parsed.request_id, event.request_id, "{}", fixture.name);
-        }
-        // `ai` is present exactly when the server sent it.
-        assert_eq!(
-            event.ai.is_some(),
-            fixture.body.get("ai").is_some_and(|a| !a.is_null()),
-            "{}",
-            fixture.name
-        );
-        // Whatever this build did not model is still reachable.
-        assert_eq!(event.raw, fixture.body, "{}", fixture.name);
     }
 }
 
-fn response_fixture(name: &str) -> ResponseFixture {
-    fixtures()
-        .responses
-        .into_iter()
-        .find(|f| f.name == name)
-        .unwrap_or_else(|| panic!("the snapshot records no {name} fixture"))
+/// A key, a group and an enum value a newer server adds decode rather than
+/// failing the read: the key stays in `raw`, the group in `other`, the value
+/// as `Other`.
+#[test]
+fn reads_what_a_newer_server_adds() {
+    let fixture = response_fixture("forward_compat");
+    let event: EventObject = serde_json::from_value(fixture.body.clone()).unwrap();
+
+    assert_eq!(event.raw["future_key"]["added"], "later");
+    assert_eq!(event.visitor.kind, VisitorKind::Other("future_kind".into()));
+    let signals = event.signals.as_ref().unwrap();
+    let future = signals.get("future_group").expect("the new group is kept");
+    assert_eq!(future.result, CheckResult::Found);
+    assert_eq!(
+        future.fired[0].signal,
+        Signal::Other("future_signal".into())
+    );
+    assert!(signals.other.contains_key("future_group"));
+    let found: Vec<&str> = signals.found().map(|(group, _)| group).collect();
+    assert_eq!(found, ["bot", "future_group"]);
+
+    // The new group is written back out beside the known ones.
+    let json = serde_json::to_value(&event).unwrap();
+    assert_eq!(
+        json["signals"]["future_group"],
+        fixture.body["signals"]["future_group"]
+    );
+}
+
+/// Every key the contract requires is required here: removing any one, at
+/// any depth, fails the decode instead of reading as "no value".
+#[test]
+fn every_required_key_is_required() {
+    let openapi = openapi();
+    let required = |schema: &str| -> Vec<String> {
+        openapi["components"]["schemas"][schema]["required"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{schema} requires nothing"))
+            .iter()
+            .map(|key| key.as_str().unwrap().to_owned())
+            .collect()
+    };
+    let web = response_fixture("event_web").body;
+    let ai = response_fixture("event_unidentifiable").body;
+    let cases: [(&str, &serde_json::Value, &[&str]); 16] = [
+        ("EventObject", &web, &[]),
+        ("EventPage", &web, &["page"]),
+        ("EventVisitor", &web, &["visitor"]),
+        ("EventAI", &ai, &["visitor", "ai"]),
+        (
+            "EventAIVerification",
+            &ai,
+            &["visitor", "ai", "verification"],
+        ),
+        ("EventRisk", &web, &["risk"]),
+        ("EventSignals", &web, &["signals"]),
+        ("EventSignalGroup", &web, &["signals", "bot"]),
+        ("EventDevice", &web, &["device"]),
+        ("EventDeviceAgent", &web, &["device", "agent"]),
+        ("EventSDK", &web, &["sdk"]),
+        ("EventNetwork", &web, &["network"]),
+        ("EventASN", &web, &["network", "asn"]),
+        ("EventLocation", &web, &["network", "location"]),
+        ("EventVelocity", &web, &["velocity"]),
+        ("EventVelocityWindow", &web, &["velocity", "minutes_5"]),
+    ];
+    for (schema, body, path) in cases {
+        let keys = required(schema);
+        assert!(!keys.is_empty(), "{schema}");
+        for key in keys {
+            let mut trimmed = body.clone();
+            let mut object = &mut trimmed;
+            for step in path {
+                object = &mut object[*step];
+            }
+            assert!(
+                object.as_object_mut().unwrap().remove(&key).is_some(),
+                "{schema}.{key} is not in the fixture"
+            );
+            assert!(
+                serde_json::from_value::<EventObject>(trimmed).is_err(),
+                "{schema}.{key} decoded while missing"
+            );
+        }
+    }
+
+    let mut fired = web.clone();
+    fired["signals"]["bot"]["fired"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("confidence");
+    assert!(serde_json::from_value::<EventObject>(fired).is_err());
+
+    // And the read around it.
+    let read = response_fixture("event_read").body;
+    for key in required("EventReadOut") {
+        let mut trimmed = read.clone();
+        trimmed.as_object_mut().unwrap().remove(&key);
+        assert!(
+            serde_json::from_value::<fingerly::EventRead>(trimmed).is_err(),
+            "EventReadOut.{key}"
+        );
+    }
+    let refusal = response_fixture("webhook_refused").body["data"].clone();
+    for key in required("Refusal") {
+        let mut trimmed = refusal.clone();
+        trimmed.as_object_mut().unwrap().remove(&key);
+        assert!(
+            serde_json::from_value::<fingerly::Refusal>(trimmed).is_err(),
+            "Refusal.{key}"
+        );
+    }
+}
+
+/// The group fields are the server's groups in catalogue order, every one of
+/// them a named signal constant.
+#[test]
+fn signal_groups_are_the_server_groups() {
+    let fixtures = fixtures();
+    let groups: Vec<&str> = fixtures.groups.iter().map(String::as_str).collect();
+    assert_eq!(EventSignals::GROUPS, groups.as_slice());
+    for group in EventSignals::GROUPS {
+        assert!(Signal::from(*group).is_known(), "{group}");
+    }
+
+    let openapi = openapi();
+    let mut required: Vec<String> = openapi["components"]["schemas"]["EventSignals"]["required"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|key| key.as_str().unwrap().to_owned())
+        .collect();
+    required.sort_unstable();
+    let mut known = wire(EventSignals::GROUPS);
+    known.sort_unstable();
+    assert_eq!(required, known);
+    assert_eq!(
+        openapi["components"]["schemas"]["EventSignals"]["additionalProperties"]["$ref"],
+        "#/components/schemas/EventSignalGroup"
+    );
+}
+
+/// Every closed set the event object and the refusal declare has a named
+/// constant for each of its values, and no constant the contract lacks.
+#[test]
+fn event_constants_match_the_contract() {
+    let openapi = openapi();
+    let exact = [
+        ("EventObject", "environment", wire(Environment::KNOWN)),
+        ("EventObject", "state", wire(EventState::KNOWN)),
+        ("EventObject", "state_reason", wire(StateReason::KNOWN)),
+        ("EventRisk", "level", wire(SuspectLevel::KNOWN)),
+        ("EventSignalGroup", "result", wire(CheckResult::KNOWN)),
+        ("EventSignalGroup", "confidence", wire(Confidence::KNOWN)),
+        ("EventSignalGroup", "reason", wire(CheckReason::KNOWN)),
+        ("EventFiredSignal", "confidence", wire(Confidence::KNOWN)),
+        ("EventDevice", "platform", wire(RiskPlatform::KNOWN)),
+        ("EventDevice", "kind", wire(DeviceKind::KNOWN)),
+        ("EventDevice", "os", wire(OperatingSystem::KNOWN)),
+        ("EventSDK", "platform", wire(SdkPlatform::KNOWN)),
+        ("EventNetwork", "anonymity", wire(AnonymityNetwork::KNOWN)),
+        ("EventAI", "id", wire(AiAgentId::KNOWN)),
+        ("EventAI", "provider", wire(AiProvider::KNOWN)),
+        ("EventAI", "purpose", wire(AiPurpose::KNOWN)),
+        ("EventAI", "runtime", wire(AiRuntime::KNOWN)),
+        (
+            "EventAIVerification",
+            "method",
+            wire(AiVerificationMethod::KNOWN),
+        ),
+        (
+            "EventAIVerification",
+            "result",
+            wire(AiVerificationResult::KNOWN),
+        ),
+    ];
+    for (schema, property, mut known) in exact {
+        let mut declared = enum_of(&openapi, schema, property);
+        declared.sort_unstable();
+        known.sort_unstable();
+        assert_eq!(declared, known, "{schema}.{property}");
+    }
+
+    // Wider sets than the event's: VisitorKind also names the sightings-only
+    // `unknown`, RefusalReason the key refusals, Signal the groups.
+    for (schema, property, known) in [
+        ("EventVisitor", "kind", wire(VisitorKind::KNOWN)),
+        ("Refusal", "reason", wire(RefusalReason::KNOWN)),
+        ("EventFiredSignal", "signal", wire(Signal::KNOWN)),
+    ] {
+        for value in enum_of(&openapi, schema, property) {
+            assert!(known.contains(&value), "{schema}.{property}: {value}");
+        }
+    }
+}
+
+/// The contract publishes only the grouped shapes, and the routes and
+/// envelope this build relies on.
+#[test]
+fn openapi_publishes_the_grouped_shapes() {
+    let openapi = openapi();
+    let paths = openapi["paths"].as_object().expect("openapi paths");
+    assert!(paths.contains_key("/api/v1/ingest"));
+    assert!(!paths.contains_key("/api/v1/events/{request_id}/supplement"));
+    let response = |path: &str| {
+        openapi["paths"][path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+            ["$ref"]
+            .clone()
+    };
+    assert_eq!(
+        response("/api/v1/events/{request_id}"),
+        "#/components/schemas/EventReadOut"
+    );
+    assert_eq!(
+        response("/api/v1/events"),
+        "#/components/schemas/EventListOut"
+    );
+
+    let schemas = openapi["components"]["schemas"]
+        .as_object()
+        .expect("openapi schemas");
+    assert!(schemas.contains_key("AttestEnvelope"));
+    for gone in [
+        "SupplementOut",
+        "SDKEventOut",
+        "SDKEventsOut",
+        "CheckOut",
+        "EventTriggerOut",
+    ] {
+        assert!(!schemas.contains_key(gone), "{gone}");
+    }
+    let webhooks = openapi["webhooks"].as_object().expect("openapi webhooks");
+    for event_type in [
+        WebhookEventType::IdentificationCompleted,
+        WebhookEventType::IdentificationRefused,
+        WebhookEventType::VisitorSuspect,
+    ] {
+        assert!(webhooks.contains_key(event_type.as_str()), "{event_type}");
+    }
+}
+
+/// The archived document stays opaque on the read, and its typed view reads
+/// the attestation and risk parts this build knows.
+#[test]
+fn the_archived_document_parses() {
+    let document: EventDocument = serde_json::from_value(serde_json::json!({
+        "schema": 1,
+        "request_id": "req_1",
+        "occurred_at": "2026-11-16T08:00:00Z",
+        "sdk": {"platform": "react-native-android", "version": "1.0.0"},
+        "attestation": {
+            "state": "failed",
+            "platform": "android",
+            "status": "invalid",
+            "reason": "bootloader_unlocked",
+            "mode": "android_key_register",
+            "chain_length": 4,
+            "device_locked": false,
+            "verified_boot_state": "orange",
+            "revocation_checked": true,
+            "package_bound": true,
+            "signer_bound": false
+        },
+        "risk": {
+            "platform": "android",
+            "score": 51,
+            "level": "high",
+            "threshold": 50,
+            "source": "default",
+            "triggers": [
+                {"signal": "attestation_failed", "weight": 35, "confidence": "high"},
+                {"signal": "instrumentation", "weight": 16, "confidence": "high"}
+            ]
+        }
+    }))
+    .expect("decode the document");
+
+    assert_eq!(document.sdk.platform, SdkPlatform::ReactNativeAndroid);
+    let attestation = document.attestation.expect("attestation present");
+    assert_eq!(attestation.state, AttestationState::Failed);
+    assert_eq!(attestation.status, AttestationStatus::Invalid);
+    assert_eq!(attestation.device_locked, Some(false));
+    assert!(attestation.revocation_checked && attestation.package_bound);
+    assert!(!attestation.signer_bound && !attestation.downgrade);
+    let risk = document.risk.expect("risk present");
+    let signals: Vec<&Signal> = risk.triggers.iter().map(|t| &t.signal).collect();
+    assert_eq!(
+        signals,
+        [&Signal::AttestationFailed, &Signal::Instrumentation]
+    );
 }
 
 #[tokio::test]
-async fn reads_the_ai_agent_fixture() {
-    let fixture = response_fixture("ai_agent");
-    let server = serving(&fixture).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
+async fn reads_the_ai_agent_on_an_event() {
+    let fixture = response_fixture("event_unidentifiable");
+    let event: EventObject = serde_json::from_value(fixture.body).unwrap();
 
-    assert_eq!(event.visitor_kind, Some(VisitorKind::AiBot));
-    let ai = event.ai.expect("an ai_bot event names its agent");
+    assert_eq!(event.visitor.kind, VisitorKind::AiBot);
+    let ai = event.visitor.ai.expect("an ai_bot event names its agent");
     assert_eq!(ai.id, Some(AiAgentId::ChatgptUser));
     assert_eq!(ai.name, "ChatGPT-User");
     assert_eq!(ai.provider, Some(AiProvider::Openai));
@@ -197,8 +635,70 @@ async fn reads_the_ai_agent_fixture() {
     assert_eq!(ai.purpose, AiPurpose::UserFetch);
     assert_eq!(ai.runtime, AiRuntime::ProviderCloud);
     assert!(ai.declared);
-    assert_eq!(ai.verification.method, AiVerificationMethod::None);
-    assert_eq!(ai.verification.result, AiVerificationResult::NotAttempted);
+    assert_eq!(ai.verification.method, AiVerificationMethod::IpList);
+    assert_eq!(ai.verification.result, AiVerificationResult::Pass);
+}
+
+#[test]
+fn reads_the_golden_events() {
+    let event = |name: &str| -> EventObject {
+        serde_json::from_value(response_fixture(name).body).unwrap()
+    };
+
+    let web = event("event_web");
+    let network = web.network.as_ref().unwrap();
+    assert_eq!(network.anonymity, Some(AnonymityNetwork::None));
+    assert_eq!(network.asn.as_ref().unwrap().number, 64502);
+    assert_eq!(web.page.as_ref().unwrap().path, "/checkout");
+    assert_eq!(web.device.platform, RiskPlatform::Web);
+    assert_eq!(web.velocity.unwrap().minutes_5.events, Some(3));
+
+    let unavailable = event("event_unavailable");
+    assert_eq!(unavailable.state, EventState::Unavailable);
+    assert_eq!(
+        unavailable.state_reason,
+        Some(StateReason::IpDatabaseNotLoaded)
+    );
+
+    assert!(event("event_no_address").network.is_none());
+    assert!(event("event_no_page").page.is_none());
+    assert!(event("event_not_counted").velocity.is_none());
+    assert!(event("event_unscored").risk.is_none());
+    assert_eq!(
+        event("event_before_threshold").risk.unwrap().threshold,
+        None
+    );
+
+    // Groups the event did not record are None, not "not found".
+    let before = event("event_before_checks");
+    let signals = before.signals.unwrap();
+    assert!(signals.iter().all(|(_, entry)| entry.is_none()));
+    assert_eq!(signals.found().count(), 0);
+
+    // Stored old names read under the current ones.
+    let old = event("event_stored_old_names");
+    let group = old
+        .signals
+        .as_ref()
+        .unwrap()
+        .instrumentation_detected
+        .as_ref()
+        .expect("the instrumentation group");
+    assert_eq!(group.fired[0].signal, Signal::Instrumentation);
+    assert_eq!(group.confidence, Some(Confidence::High));
+
+    let android = event("event_android");
+    assert_eq!(android.device.platform, RiskPlatform::Android);
+    assert_eq!(android.device.agent.as_ref().unwrap().version, None);
+    let ios = event("event_ios");
+    assert_eq!(ios.device.platform, RiskPlatform::Ios);
+    let rooted = ios
+        .signals
+        .as_ref()
+        .unwrap()
+        .get(Signal::RootedDevice)
+        .unwrap();
+    assert_eq!(rooted.reason, Some(CheckReason::NotSupported));
 }
 
 #[tokio::test]
@@ -245,357 +745,6 @@ async fn reads_the_agent_sightings_fixture() {
     assert!(googlebot.ai.is_none());
 }
 
-#[tokio::test]
-async fn an_event_that_is_not_an_ai_agent_has_no_ai() {
-    let fixture = response_fixture("event");
-    let server = serving(&fixture).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
-
-    assert_ne!(event.visitor_kind, Some(VisitorKind::AiBot));
-    assert!(event.ai.is_none());
-}
-
-/// Values a newer server adds decode as `Other` rather than failing the read.
-#[tokio::test]
-async fn ai_agent_values_a_newer_server_adds_still_decode() {
-    let mut fixture = response_fixture("ai_agent");
-    fixture.body["visitor_kind"] = "kind_from_the_future".into();
-    fixture.body["ai"]["id"] = "agent-from-the-future".into();
-    fixture.body["ai"]["provider"] = "provider-from-the-future".into();
-    fixture.body["ai"]["purpose"] = "purpose_from_the_future".into();
-    fixture.body["ai"]["runtime"] = "runtime_from_the_future".into();
-    fixture.body["ai"]["verification"]["method"] = "method_from_the_future".into();
-    fixture.body["ai"]["verification"]["result"] = "result_from_the_future".into();
-    let server = serving(&fixture).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
-
-    assert_eq!(
-        event.visitor_kind,
-        Some(VisitorKind::Other("kind_from_the_future".into()))
-    );
-    let ai = event.ai.expect("ai decodes");
-    assert_eq!(
-        ai.id,
-        Some(AiAgentId::Other("agent-from-the-future".into()))
-    );
-    assert_eq!(
-        ai.provider,
-        Some(AiProvider::Other("provider-from-the-future".into()))
-    );
-    assert_eq!(
-        ai.purpose,
-        AiPurpose::Other("purpose_from_the_future".into())
-    );
-    assert_eq!(ai.runtime, "runtime_from_the_future");
-    assert!(!ai.verification.method.is_known());
-    assert_eq!(ai.verification.result, "result_from_the_future");
-}
-
-#[tokio::test]
-async fn reads_the_event_checks_fixture() {
-    let fixture = response_fixture("event_checks");
-    assert_eq!(fixture.schema, "SDKEventOut");
-    let server = serving(&fixture).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
-
-    let checks = event.checks.as_ref().expect("a scored event has checks");
-    let check = |found: &Option<Check>| found.clone().expect("the group is reported");
-
-    assert_eq!(
-        check(&checks.tor),
-        check_of(CheckResult::NotFound, None, None, false)
-    );
-    assert_eq!(
-        check(&checks.residential_proxy),
-        check_of(CheckResult::NotFound, None, None, true)
-    );
-    assert_eq!(
-        check(&checks.vpn),
-        check_of(CheckResult::Found, None, Some(Confidence::High), false)
-    );
-    assert_eq!(
-        check(&checks.device_farm),
-        check_of(
-            CheckResult::NotChecked,
-            Some(CheckReason::NoHistory),
-            None,
-            false
-        )
-    );
-    assert_eq!(
-        check(&checks.browser_tampering),
-        check_of(
-            CheckResult::NotChecked,
-            Some(CheckReason::NotInReport),
-            None,
-            false
-        )
-    );
-    assert_eq!(
-        check(&checks.developer_tools),
-        check_of(
-            CheckResult::NotChecked,
-            Some(CheckReason::NotSupported),
-            None,
-            false
-        )
-    );
-    assert_eq!(
-        check(&checks.high_activity),
-        check_of(
-            CheckResult::NotChecked,
-            Some(CheckReason::Learning),
-            None,
-            false
-        )
-    );
-    // Groups the server left out are absent, not "not found".
-    assert!(checks.bot.is_none() && checks.ip_blocklist.is_none());
-    assert!(checks.other.is_empty());
-    assert_eq!(checks.iter().count(), 7);
-    assert_eq!(checks.get(Signal::Vpn), checks.vpn.as_ref());
-    assert_eq!(checks.get("tor"), checks.tor.as_ref());
-    assert_eq!(checks.get(Signal::Bot), None);
-
-    let visitor = event.visitor.as_ref().expect("visitor times");
-    assert_eq!(visitor.first_seen_at, "2026-09-15T08:30:00.123Z");
-    assert_eq!(
-        visitor.last_seen_at.as_deref(),
-        Some("2026-09-17T11:00:00.000Z")
-    );
-
-    let velocity = event.velocity.as_ref().expect("velocity");
-    let events = velocity.events.expect("visitor counts");
-    assert_eq!(
-        (events.minutes_5, events.hours_1, events.hours_24),
-        (1, 3, 12)
-    );
-    let ip_events = velocity.ip_events.expect("address counts");
-    assert_eq!(
-        (ip_events.minutes_5, ip_events.hours_1, ip_events.hours_24),
-        (2, 7, 40)
-    );
-    let networks = velocity.distinct_networks.expect("distinct networks");
-    assert_eq!(
-        (networks.minutes_5, networks.hours_1, networks.hours_24),
-        (1, 2, 3)
-    );
-    let countries = velocity.distinct_countries.expect("distinct countries");
-    assert_eq!(
-        (countries.minutes_5, countries.hours_1, countries.hours_24),
-        (1, 1, 2)
-    );
-
-    let triggers: Vec<_> = event
-        .triggers
-        .iter()
-        .map(|t| {
-            (
-                t.signal.clone(),
-                t.group.clone(),
-                t.weight,
-                t.confidence.clone(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        triggers,
-        [
-            (
-                Signal::VpnPublic,
-                Some(Signal::Vpn),
-                20,
-                Some(Confidence::High)
-            ),
-            (
-                Signal::VpnMobile,
-                Some(Signal::Vpn),
-                10,
-                Some(Confidence::Medium)
-            ),
-        ]
-    );
-
-    // Encoding writes the wire shape back, keys and all.
-    assert_eq!(
-        serde_json::to_value(checks).unwrap(),
-        fixture.body["checks"]
-    );
-    assert_eq!(
-        serde_json::to_value(visitor).unwrap(),
-        fixture.body["visitor"]
-    );
-    assert_eq!(
-        serde_json::to_value(velocity).unwrap(),
-        fixture.body["velocity"]
-    );
-}
-
-#[cfg(feature = "time")]
-#[tokio::test]
-async fn visitor_times_parse() {
-    let fixture = response_fixture("event_checks");
-    let server = serving(&fixture).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
-    let visitor = event.visitor.unwrap();
-
-    let first = visitor.first_seen_at_time().unwrap();
-    assert_eq!(first.unix_timestamp(), 1_789_461_000);
-    assert_eq!(first.millisecond(), 123);
-    let last = visitor
-        .last_seen_at_time()
-        .unwrap()
-        .expect("a returning visitor");
-    assert_eq!(last.unix_timestamp(), 1_789_642_800);
-
-    let new_visitor: VisitorTimes =
-        serde_json::from_str(r#"{"first_seen_at":"2026-09-17T12:00:00.000Z"}"#).unwrap();
-    assert_eq!(new_visitor.last_seen_at_time().unwrap(), None);
-}
-
-fn check_of(
-    result: CheckResult,
-    reason: Option<CheckReason>,
-    confidence: Option<Confidence>,
-    partial: bool,
-) -> Check {
-    let mut check = Check::default();
-    check.result = result;
-    check.reason = reason;
-    check.confidence = confidence;
-    check.partial = partial;
-    check
-}
-
-/// `Checks` has a field for exactly the groups the server catalogues.
-#[test]
-fn checks_fields_are_the_server_groups() {
-    let groups = fixtures().groups;
-    assert_eq!(groups.len(), 36, "the server catalogues 36 groups");
-
-    let mut want: Vec<&str> = groups.iter().map(String::as_str).collect();
-    let mut got = Checks::GROUPS.to_vec();
-    want.sort_unstable();
-    got.sort_unstable();
-    assert_eq!(got, want);
-
-    // Every group decodes into its typed field, none into `other`, and
-    // encodes back under the same key.
-    let body: serde_json::Map<String, serde_json::Value> = groups
-        .iter()
-        .map(|g| (g.clone(), serde_json::json!({"result": "not_found"})))
-        .collect();
-    let checks: Checks = serde_json::from_value(body.clone().into()).unwrap();
-    assert!(checks.other.is_empty(), "{:?}", checks.other.keys());
-    for group in &groups {
-        let check = checks.get(group).unwrap_or_else(|| panic!("{group}"));
-        assert_eq!(check.result, CheckResult::NotFound, "{group}");
-    }
-    assert_eq!(
-        serde_json::to_value(&checks).unwrap(),
-        serde_json::Value::Object(body)
-    );
-
-    // Each group is also a `Signal` constant, as triggers carry it.
-    for group in &groups {
-        assert!(Signal::from(group.as_str()).is_known(), "{group}");
-    }
-}
-
-/// A group or reason a newer server adds decodes and is kept.
-#[tokio::test]
-async fn checks_values_a_newer_server_adds_still_decode() {
-    let mut fixture = response_fixture("event_checks");
-    fixture.body["checks"]["group_from_the_future"] =
-        serde_json::json!({"result": "not_checked", "reason": "reason_from_the_future"});
-    fixture.body["checks"]["vpn"]["result"] = "result_from_the_future".into();
-    fixture.body["checks"]["tor"] = serde_json::Value::Null;
-    fixture.body["triggers"][0]["group"] = "group_from_the_future".into();
-    let server = serving(&fixture).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
-
-    let checks = event.checks.unwrap();
-    let future = checks
-        .other
-        .get("group_from_the_future")
-        .expect("an unknown group is kept");
-    assert_eq!(future.result, CheckResult::NotChecked);
-    assert_eq!(
-        future.reason,
-        Some(CheckReason::Other("reason_from_the_future".into()))
-    );
-    assert_eq!(checks.get("group_from_the_future"), Some(future));
-    assert_eq!(
-        checks.vpn.as_ref().unwrap().result,
-        CheckResult::Other("result_from_the_future".into())
-    );
-    // A null group reads as one the server left out.
-    assert!(checks.tor.is_none());
-    assert_eq!(
-        event.triggers[0].group,
-        Some(Signal::Other("group_from_the_future".into()))
-    );
-
-    let encoded = serde_json::to_value(&checks).unwrap();
-    assert_eq!(
-        encoded["group_from_the_future"],
-        serde_json::json!({"result": "not_checked", "reason": "reason_from_the_future"})
-    );
-}
-
-/// Velocity from a server without the distinct windows decodes with both
-/// absent, and encodes back without them.
-#[test]
-fn velocity_without_distinct_windows_decodes() {
-    let window = serde_json::json!({"minutes_5": 1, "hours_1": 2, "hours_24": 3});
-    let body = serde_json::json!({"events": window, "ip_events": window});
-    let velocity: Velocity = serde_json::from_value(body.clone()).unwrap();
-    assert_eq!(velocity.events.map(|w| w.hours_24), Some(3));
-    assert_eq!(velocity.ip_events.map(|w| w.hours_24), Some(3));
-    assert_eq!(velocity.distinct_networks, None);
-    assert_eq!(velocity.distinct_countries, None);
-    assert_eq!(serde_json::to_value(velocity).unwrap(), body);
-}
-
-/// A server without checks, visitor times or velocity still decodes.
-#[tokio::test]
-async fn an_event_without_checks_decodes() {
-    let fixture = response_fixture("event");
-    let server = serving(&fixture).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
-    for (name, present) in [
-        ("checks", event.checks.is_some()),
-        ("visitor", event.visitor.is_some()),
-        ("velocity", event.velocity.is_some()),
-    ] {
-        assert_eq!(present, fixture.body.get(name).is_some(), "{name}");
-    }
-}
-
-/// An agent that did not name itself carries no identifiers, only display
-/// text.
-#[tokio::test]
-async fn an_undeclared_ai_agent_has_no_id_or_provider() {
-    let mut fixture = response_fixture("ai_agent");
-    let ai = fixture.body["ai"].as_object_mut().unwrap();
-    ai.remove("id");
-    ai.remove("provider");
-    ai.insert("declared".into(), false.into());
-    ai.insert("runtime".into(), "user_device".into());
-    let server = serving(&fixture).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
-
-    let ai = event.ai.expect("ai decodes");
-    assert!(!ai.declared);
-    assert_eq!(ai.id, None);
-    assert_eq!(ai.provider, None);
-    assert_eq!(ai.name, "ChatGPT-User");
-    assert_eq!(ai.provider_name, "OpenAI");
-    assert_eq!(ai.runtime, AiRuntime::UserDevice);
-    let json = serde_json::to_value(&ai).unwrap();
-    assert!(json.get("id").is_none() && json.get("provider").is_none());
-}
-
 /// The agent and provider constants are exactly the closed sets the contract
 /// declares, in the same order, on the `ai` object and on the events list's
 /// filters.
@@ -635,71 +784,6 @@ fn ai_agent_constants_match_the_contract() {
     };
     assert_eq!(enum_of(&param("ai_agent")["schema"]), agents);
     assert_eq!(enum_of(&param("ai_provider")["schema"]), providers);
-}
-
-/// The check and trigger constants cover the closed sets the contract
-/// declares: every check result and confidence, every group in catalogue
-/// order, and every raw signal.
-#[test]
-fn check_and_trigger_constants_match_the_contract() {
-    let raw = std::fs::read(contract_dir().join("openapi.json")).expect("read openapi.json");
-    let openapi: serde_json::Value = serde_json::from_slice(&raw).expect("decode openapi.json");
-    let enum_of = |value: &serde_json::Value| -> Vec<String> {
-        value["enum"]
-            .as_array()
-            .expect("an enum")
-            .iter()
-            .map(|v| v.as_str().expect("a string").to_owned())
-            .collect()
-    };
-    let wire = |known: &[&str]| -> Vec<String> { known.iter().map(|v| (*v).to_owned()).collect() };
-
-    let check = &openapi["components"]["schemas"]["CheckOut"]["properties"];
-    let results: Vec<&str> = CheckResult::KNOWN.iter().map(|v| v.as_str()).collect();
-    assert_eq!(enum_of(&check["result"]), wire(&results));
-    let confidences: Vec<&str> = Confidence::KNOWN.iter().map(|v| v.as_str()).collect();
-    assert_eq!(enum_of(&check["confidence"]), wire(&confidences));
-
-    let trigger = &openapi["components"]["schemas"]["EventTriggerOut"]["properties"];
-    assert_eq!(enum_of(&trigger["group"]), wire(Checks::GROUPS));
-    for signal in enum_of(&trigger["signal"]) {
-        assert!(Signal::from(signal.as_str()).is_known(), "{signal}");
-    }
-}
-
-#[tokio::test]
-async fn reads_every_page_fixture() {
-    let fixtures = fixtures();
-    let pages: Vec<_> = fixtures
-        .responses
-        .iter()
-        .filter(|f| f.schema == "SDKEventsOut")
-        .collect();
-    assert!(!pages.is_empty(), "the snapshot records no page fixtures");
-
-    for fixture in pages {
-        let server = serving(fixture).await;
-        let page = client(&server)
-            .events()
-            .list(EventListParams::new())
-            .await
-            .unwrap_or_else(|error| panic!("{}: {error}", fixture.name));
-
-        assert_eq!(page.page, fixture.body["page"].as_i64().unwrap());
-        assert_eq!(page.page_size, fixture.body["page_size"].as_i64().unwrap());
-
-        let rows = fixture.body["rows"].as_array().unwrap();
-        assert_eq!(page.rows.len(), rows.len(), "{}", fixture.name);
-        for (decoded, expected) in page.rows.iter().zip(rows) {
-            assert_eq!(decoded.request_id, expected["request_id"]);
-            assert_eq!(
-                decoded.project_id.as_deref(),
-                expected.get("project_id").and_then(|p| p.as_str()),
-                "{}",
-                fixture.name
-            );
-        }
-    }
 }
 
 #[tokio::test]
@@ -802,135 +886,6 @@ fn verifies_every_webhook_fixture() {
             Some(&stale.timestamp),
             Some(&stale.signature)
         ));
-}
-
-#[tokio::test]
-async fn v3_openapi_and_models_match_single_path_contract() {
-    let raw = std::fs::read(contract_dir().join("openapi.json")).expect("read openapi.json");
-    let openapi: serde_json::Value = serde_json::from_slice(&raw).expect("decode openapi.json");
-
-    let paths = openapi["paths"].as_object().expect("openapi paths");
-    assert!(paths.contains_key("/api/v1/ingest"));
-    assert!(!paths.contains_key("/api/v1/events/{request_id}/supplement"));
-
-    let schemas = openapi["components"]["schemas"]
-        .as_object()
-        .expect("openapi schemas");
-    assert!(schemas.contains_key("AttestEnvelope"));
-    assert!(!schemas.contains_key("SupplementOut"));
-
-    let event_props = schemas["SDKEventOut"]["properties"]
-        .as_object()
-        .expect("SDKEventOut properties");
-    assert!(!event_props.contains_key("supplements"));
-    assert!(!event_props.contains_key("deferred_token"));
-
-    let v3_signals = [
-        Signal::AttestationFailed,
-        Signal::DeviceInconsistent,
-        Signal::ReportIncomplete,
-        Signal::Tampering,
-        Signal::CustomRootCa,
-        Signal::SecondaryUserProfile,
-    ];
-    assert_eq!(
-        Signal::AttestationDowngrade.as_str(),
-        "attestation_downgrade"
-    );
-    assert_eq!(Signal::ProbeErrors.as_str(), "probe_errors");
-    assert_eq!(
-        Signal::FetchMetadataMissing.as_str(),
-        "fetch_metadata_missing"
-    );
-    assert_eq!(Signal::WebTicketMissing.as_str(), "web_ticket_missing");
-    assert_eq!(Signal::WebTicketInvalid.as_str(), "web_ticket_invalid");
-    let payload = serde_json::json!({
-        "request_id": "req_v3_unidentifiable",
-        "visitor_id": "",
-        "occurred_at": "2026-11-16T08:00:00Z",
-        "state": "enriched",
-        "environment": "production",
-        "platform": "android",
-        "sdk_platform": "react-native-android",
-        "sdk_version": "0.3.0",
-        "suspect_score": 88,
-        "suspect_level": "high",
-        "triggers": [
-            {"signal": Signal::AttestationFailed.as_str(), "weight": 35, "confidence": "high"},
-            {"signal": Signal::DeviceInconsistent.as_str(), "weight": 20, "confidence": "high"},
-            {"signal": Signal::ReportIncomplete.as_str(), "weight": 15, "confidence": "medium"},
-            {"signal": Signal::Tampering.as_str(), "weight": 10, "confidence": "high"},
-            {"signal": Signal::CustomRootCa.as_str(), "weight": 4, "confidence": "medium"},
-            {"signal": Signal::SecondaryUserProfile.as_str(), "weight": 4, "confidence": "low"}
-        ],
-        "has_document": true,
-        "document": {
-            "schema": 1,
-            "request_id": "req_v3_unidentifiable",
-            "occurred_at": "2026-11-16T08:00:00Z",
-            "sdk": {"platform": "react-native-android", "version": "0.3.0"},
-            "attestation": {
-                "state": "failed",
-                "platform": "android",
-                "status": "invalid",
-                "reason": "bootloader_unlocked",
-                "mode": "android_key_register",
-                "chain_length": 4,
-                "attestation_security_level": "trusted_environment",
-                "keymint_security_level": "trusted_environment",
-                "device_locked": false,
-                "verified_boot_state": "orange",
-                "revocation_checked": true,
-                "package_bound": true,
-                "signer_bound": false
-            },
-            "risk": {
-                "platform": "android",
-                "score": 88,
-                "level": "high",
-                "threshold": 50,
-                "source": "default",
-                "triggers": [
-                    {
-                        "signal": Signal::AttestationFailed.as_str(),
-                        "weight": 35,
-                        "confidence": "high",
-                        "reason": "bootloader_unlocked"
-                    }
-                ]
-            }
-        }
-    });
-
-    let server = TestServer::always(Canned::json(200, payload.to_string())).await;
-    let event: Event = client(&server)
-        .events()
-        .get("req_v3_unidentifiable")
-        .await
-        .expect("decode v3 unidentifiable event");
-
-    assert_eq!(event.visitor_id, "");
-    assert!(!event.is_identifiable());
-    assert_eq!(event.score(), Some(88));
-    let seen_signals: Vec<Signal> = event.triggers.iter().map(|t| t.signal.clone()).collect();
-    assert_eq!(seen_signals, v3_signals);
-
-    let doc = event
-        .parse_document()
-        .expect("parse v3 document")
-        .expect("document present");
-    assert_eq!(doc.sdk.platform, "react-native-android");
-    let attestation = doc.attestation.expect("attestation present");
-    assert_eq!(attestation.state, AttestationState::Failed);
-    assert_eq!(attestation.status, AttestationStatus::Invalid);
-    assert_eq!(attestation.platform.as_deref(), Some("android"));
-    assert_eq!(attestation.reason.as_deref(), Some("bootloader_unlocked"));
-    assert_eq!(attestation.device_locked, Some(false));
-    assert!(attestation.revocation_checked);
-    assert!(attestation.package_bound);
-    assert!(!attestation.signer_bound);
-    assert_eq!(attestation.attest_skipped, None);
-    assert!(!attestation.downgrade);
 }
 
 #[test]

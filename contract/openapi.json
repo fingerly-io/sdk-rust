@@ -450,10 +450,10 @@
         ],
         "type": "object"
       },
-      "CheckOut": {
+      "ClientRisk": {
         "properties": {
-          "confidence": {
-            "description": "When result is found: low, medium or high, the strongest among the group's triggers. New values can be added within API v1, so accept values not listed here.",
+          "level": {
+            "description": "low, medium or high, against the project's threshold. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "low",
               "medium",
@@ -461,428 +461,47 @@
             ],
             "type": "string"
           },
-          "partial": {
-            "description": "When result is not_found: some of the group's checks could not run on this event",
-            "type": "boolean"
-          },
-          "reason": {
-            "description": "When result is not_checked: no_history, learning, not_in_report or not_supported. New reasons may be added, so accept values not listed here",
-            "type": "string"
-          },
-          "result": {
-            "description": "found, not_found or not_checked. not_found means checked and not found; it does not mean proven absent. New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "found",
-              "not_found",
-              "not_checked"
-            ],
-            "type": "string"
+          "score": {
+            "description": "The weighted sum of the signals that counted, 0 to 65,535",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
-          "result"
+          "level",
+          "score"
         ],
         "type": "object"
       },
-      "ChecksOut": {
+      "ClientVisitor": {
         "properties": {
-          "active_call": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Active call"
+          "confidence": {
+            "description": "How sure the identification is, 0 to 100; 0 when identifiable is false",
+            "format": "int64",
+            "type": "integer"
           },
-          "android_emulator": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Android emulator"
+          "id": {
+            "description": "Who this visitor is, stable across their visits. Null when identifiable is false",
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "attestation_failed": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Attestation failed"
+          "identifiable": {
+            "description": "False when the report carried too little to identify anyone",
+            "type": "boolean"
           },
-          "attestation_missing": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Attestation missing"
-          },
-          "bootloader_unlocked": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Bootloader unlocked"
-          },
-          "bot": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Bot"
-          },
-          "browser_tampering": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Browser tampering"
-          },
-          "cloned_app": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Cloned app"
-          },
-          "custom_root_ca": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Custom root CA"
-          },
-          "datacenter_proxy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Datacenter proxy"
-          },
-          "developer_tools": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Developer tools"
-          },
-          "device_farm": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Device farm"
-          },
-          "device_inconsistent": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Device inconsistent"
-          },
-          "embedded_web_view": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "In-app web view"
-          },
-          "fingerprint_suppressed": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Fingerprint suppressed"
-          },
-          "frida_detected": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Frida detected"
-          },
-          "high_activity": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "High activity"
-          },
-          "identity_obfuscated": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Identity obfuscated"
-          },
-          "incognito_mode": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Incognito mode"
-          },
-          "ios_simulator": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "iOS simulator"
-          },
-          "ip_blocklist": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "IP blocklist"
-          },
-          "ip_reputation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "IP reputation"
-          },
-          "jailbroken_device": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Jailbroken device"
-          },
-          "location_spoofing": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Location spoofing"
-          },
-          "mitm_attack": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "MITM attack"
-          },
-          "network_anomaly": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Network anomaly"
-          },
-          "privacy_settings": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Privacy settings"
-          },
-          "private_profile": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Private profile"
-          },
-          "remote_control": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Remote control"
-          },
-          "report_incomplete": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Report incomplete"
-          },
-          "residential_proxy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Residential proxy"
-          },
-          "rooted_device": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Rooted device"
-          },
-          "secondary_user_profile": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Secondary user profile"
-          },
-          "tor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Tor exit node"
-          },
-          "virtual_machine": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Virtual machine"
-          },
-          "vpn": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "VPN"
+          "is_new": {
+            "description": "Whether this is the first time this visitor has been seen",
+            "type": "boolean"
           }
         },
+        "required": [
+          "confidence",
+          "id",
+          "identifiable",
+          "is_new"
+        ],
         "type": "object"
       },
       "CreatedWebhookOut": {
@@ -1000,276 +619,277 @@
         ],
         "type": "object"
       },
-      "EventRowOut": {
+      "EventAI": {
+        "properties": {
+          "declared": {
+            "description": "True when the agent named itself",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The agent's fixed identifier, such as chatgpt-agent: the value to compare. Null when declared is false. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "gptbot",
+              "oai-searchbot",
+              "chatgpt-user",
+              "chatgpt-agent",
+              "claude-agent",
+              "claude-user",
+              "claude-searchbot",
+              "claudebot",
+              "claude-web",
+              "anthropic-ai",
+              "google-agent",
+              "google-notebooklm",
+              "gemini-deep-research",
+              "google-cloudvertexbot",
+              "perplexity-user",
+              "perplexitybot",
+              "meta-externalfetcher",
+              "meta-externalagent",
+              "meta-webindexer",
+              "amzn-user",
+              "amzn-searchbot",
+              "amazonbot",
+              "mistralai-user",
+              "duckassistbot",
+              "bytespider",
+              "ccbot",
+              "youbot",
+              "diffbot",
+              "cohere-ai",
+              "timpibot",
+              "omgili",
+              "imagesiftbot",
+              "ai2bot",
+              "browserbase",
+              "anchor-browser",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The agent's name as its operator writes it. Display text: compare id instead",
+            "type": "string"
+          },
+          "provider": {
+            "description": "The fixed identifier of the company behind the agent, such as openai. Null when declared is false. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "openai",
+              "anthropic",
+              "google",
+              "perplexity",
+              "meta",
+              "amazon",
+              "mistral-ai",
+              "duckduckgo",
+              "bytedance",
+              "common-crawl",
+              "you-com",
+              "diffbot",
+              "cohere",
+              "timpi",
+              "webz-io",
+              "imagesift",
+              "allen-institute-for-ai",
+              "browserbase",
+              "anchor-browser",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_name": {
+            "description": "The company's name as it writes it. Display text: compare provider instead",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "What the operator says the traffic is for: training, search, user_fetch or agent. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "training",
+              "search",
+              "user_fetch",
+              "agent"
+            ],
+            "type": "string"
+          },
+          "runtime": {
+            "description": "Where the agent runs: provider_cloud, hosted_browser or user_device. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "provider_cloud",
+              "hosted_browser",
+              "user_device"
+            ],
+            "type": "string"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/EventAIVerification",
+            "description": "How the agent's claimed identity was checked, and what that found"
+          }
+        },
+        "required": [
+          "declared",
+          "id",
+          "name",
+          "provider",
+          "provider_name",
+          "purpose",
+          "runtime",
+          "verification"
+        ],
+        "type": "object"
+      },
+      "EventAIVerification": {
+        "properties": {
+          "method": {
+            "description": "Which check confirmed the claim: signature, ip_list, reverse_dns, or none. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "signature",
+              "ip_list",
+              "reverse_dns",
+              "none"
+            ],
+            "type": "string"
+          },
+          "result": {
+            "description": "pass, fail or not_attempted. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "pass",
+              "fail",
+              "not_attempted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "result"
+        ],
+        "type": "object"
+      },
+      "EventASN": {
+        "properties": {
+          "name": {
+            "description": "The network's name. Null when unknown",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "description": "The AS number, such as 3320",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "number"
+        ],
+        "type": "object"
+      },
+      "EventDevice": {
         "properties": {
           "agent": {
-            "description": "What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Tor Browser, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here",
-            "type": "string"
-          },
-          "agent_version": {
-            "description": "The browser's major version",
-            "type": "string"
-          },
-          "ai": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AIAgentOut"
+                "$ref": "#/components/schemas/EventDeviceAgent"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed"
+            "description": "The browser or app that sent the report. Null when unknown"
           },
-          "anonymity_network": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "tor",
-              "relay",
-              "vpn",
-              "proxy",
-              "hosting"
-            ],
-            "type": "string"
-          },
-          "asn": {
-            "type": "string"
-          },
-          "asn_name": {
-            "type": "string"
-          },
-          "checks": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChecksOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "One entry per group that applies on the platform: found, not_found or not_checked. Absent on an event that was not scored or was stored before checks existed"
-          },
-          "country_code": {
-            "type": "string"
-          },
-          "country_name": {
-            "type": "string"
-          },
-          "device_kind": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
+          "kind": {
+            "description": "desktop, mobile, tablet or server. Null when unknown. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "desktop",
               "mobile",
               "tablet",
-              "server"
+              "server",
+              null
             ],
-            "type": "string"
-          },
-          "environment": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "production",
-              "staging",
-              "development"
-            ],
-            "type": "string"
-          },
-          "has_document": {
-            "type": "boolean"
-          },
-          "ip_network": {
-            "description": "The network the request came from: an IPv4 /24 or an IPv6 /40, such as 203.0.113.0/24",
-            "type": "string"
-          },
-          "occurred_at": {
-            "type": "string"
-          },
-          "origin": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "os": {
-            "description": "The operating system, without a release. New values can be added within API v1, so accept values not listed here.",
+            "description": "The operating system, without a release. Null when unknown. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "Android",
               "ChromeOS",
               "iOS",
               "Linux",
               "macOS",
-              "Windows"
+              "Windows",
+              null
             ],
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "platform": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
+            "description": "What the report was scored as: web, android or ios. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "web",
               "android",
               "ios"
             ],
             "type": "string"
-          },
-          "project_id": {
-            "description": "The project the event belongs to",
-            "type": "string"
-          },
-          "reason": {
-            "description": "Why enrichment did not happen, on an unavailable event",
-            "type": "string"
-          },
-          "request_id": {
-            "type": "string"
-          },
-          "sdk_platform": {
-            "description": "The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios or flutter-android",
-            "type": "string"
-          },
-          "sdk_version": {
-            "type": "string"
-          },
-          "state": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "enriched",
-              "unavailable"
-            ],
-            "type": "string"
-          },
-          "suspect_level": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "low",
-              "medium",
-              "high"
-            ],
-            "type": "string"
-          },
-          "suspect_score": {
-            "format": "int32",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "tag": {
-            "type": "string"
-          },
-          "triggers": {
-            "items": {
-              "$ref": "#/components/schemas/EventTriggerOut"
-            },
-            "type": "array"
-          },
-          "url_host": {
-            "type": "string"
-          },
-          "url_path": {
-            "type": "string"
-          },
-          "velocity": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VelocityOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How often this visitor and this address were identified in the 5 minutes, hour and day before and including this event"
-          },
-          "visitor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VisitorTimesOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When this visitor was first and last seen, as of this event"
-          },
-          "visitor_id": {
-            "type": "string"
-          },
-          "visitor_kind": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "human",
-              "ai_bot",
-              "automation",
-              "search_crawler"
-            ],
-            "type": "string"
           }
         },
         "required": [
-          "environment",
-          "has_document",
-          "occurred_at",
-          "platform",
-          "request_id",
-          "sdk_platform",
-          "sdk_version",
-          "state",
-          "triggers",
-          "visitor_id"
+          "agent",
+          "kind",
+          "os",
+          "platform"
         ],
         "type": "object"
       },
-      "EventTriggerOut": {
+      "EventDeviceAgent": {
+        "properties": {
+          "name": {
+            "description": "The browser or app by name, such as Chrome or iOS App. Accept values not listed in the documentation",
+            "type": "string"
+          },
+          "version": {
+            "description": "The browser's major version. Null on an app",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "EventFiredSignal": {
         "properties": {
           "confidence": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
+            "description": "How sure the signal is: low, medium or high. Null when it carries none. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "low",
               "medium",
-              "high"
+              "high",
+              null
             ],
-            "type": "string"
-          },
-          "group": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "tor",
-              "ios_simulator",
-              "mitm_attack",
-              "frida_detected",
-              "virtual_machine",
-              "remote_control",
-              "datacenter_proxy",
-              "ip_blocklist",
-              "rooted_device",
-              "bootloader_unlocked",
-              "jailbroken_device",
-              "android_emulator",
-              "cloned_app",
-              "browser_tampering",
-              "fingerprint_suppressed",
-              "identity_obfuscated",
-              "developer_tools",
-              "device_farm",
-              "bot",
-              "ip_reputation",
-              "residential_proxy",
-              "privacy_settings",
-              "embedded_web_view",
-              "high_activity",
-              "location_spoofing",
-              "vpn",
-              "incognito_mode",
-              "active_call",
-              "attestation_missing",
-              "attestation_failed",
-              "device_inconsistent",
-              "report_incomplete",
-              "custom_root_ca",
-              "secondary_user_profile",
-              "private_profile",
-              "network_anomaly"
-            ],
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "signal": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
+            "description": "The signal, such as vpn_public. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "incognito",
               "private_recurrence",
@@ -1319,7 +939,7 @@
               "play_app_unrecognized",
               "device_activity_high",
               "device_activity_very_high",
-              "frida",
+              "instrumentation",
               "mitm_attack",
               "active_call",
               "attestation_failed",
@@ -1337,13 +957,722 @@
             "type": "string"
           },
           "weight": {
-            "format": "int32",
+            "description": "What this signal added to the score, as weighted when the event was scored",
+            "format": "int64",
             "type": "integer"
           }
         },
         "required": [
+          "confidence",
           "signal",
           "weight"
+        ],
+        "type": "object"
+      },
+      "EventListOut": {
+        "properties": {
+          "page": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "page_size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/EventObject"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "page_size",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "EventLocation": {
+        "properties": {
+          "country_code": {
+            "description": "ISO 3166 two letter country code",
+            "type": "string"
+          },
+          "country_name": {
+            "description": "The country's English name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "country_code",
+          "country_name"
+        ],
+        "type": "object"
+      },
+      "EventNetwork": {
+        "properties": {
+          "anonymity": {
+            "description": "The kind of anonymizing network the address belongs to: tor, relay, vpn, proxy or hosting, or none for an ordinary one. Null when the address could not be classified. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "tor",
+              "relay",
+              "vpn",
+              "proxy",
+              "hosting",
+              "none",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "asn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventASN"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The autonomous system announcing the address. Null when unknown"
+          },
+          "ip_network": {
+            "description": "The network the request came from: an IPv4 /24 or an IPv6 /40, never the address",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventLocation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The country the address is in. Null when unknown"
+          }
+        },
+        "required": [
+          "anonymity",
+          "asn",
+          "ip_network",
+          "location"
+        ],
+        "type": "object"
+      },
+      "EventObject": {
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/EventDevice",
+            "description": "What the report came from"
+          },
+          "environment": {
+            "description": "The environment of the key that sent the report. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "production",
+              "staging",
+              "development"
+            ],
+            "type": "string"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventNetwork"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is known about the address. Null when the address was unusable"
+          },
+          "occurred_at": {
+            "description": "When the identification happened, RFC 3339 in UTC with milliseconds",
+            "type": "string"
+          },
+          "origin": {
+            "description": "The page origin a browser sent, such as https://shop.example.com. Null when there was none, as from an app",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page the report came from. Null when the report named none"
+          },
+          "project_id": {
+            "description": "The project of the key that sent the report",
+            "type": "string"
+          },
+          "request_id": {
+            "description": "Identifies this identification; what GET /events/{request_id} reads",
+            "type": "string"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventRisk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The score and its level. Null when the event was not scored"
+          },
+          "sdk": {
+            "$ref": "#/components/schemas/EventSDK",
+            "description": "The SDK that sent the report and the key it used"
+          },
+          "signals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventSignals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every signal group and what it found. Null when the event was not scored"
+          },
+          "state": {
+            "description": "enriched, or unavailable when the address could not be looked up. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "enriched",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "state_reason": {
+            "description": "Why the event is unavailable, as a short stable token. Null when state is enriched. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "no-ip-database",
+              "client-address-unusable",
+              "ip-database-not-loaded",
+              "ip-database-record-unreadable",
+              "no-enricher-configured",
+              "unknown",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tag": {
+            "description": "The tag the SDK was given, echoed back. Null when none was set",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "velocity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventVelocity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often this visitor and this address were identified, over three windows. Null when nothing was counted"
+          },
+          "visitor": {
+            "$ref": "#/components/schemas/EventVisitor",
+            "description": "Who the visitor is"
+          }
+        },
+        "required": [
+          "device",
+          "environment",
+          "network",
+          "occurred_at",
+          "origin",
+          "page",
+          "project_id",
+          "request_id",
+          "risk",
+          "sdk",
+          "signals",
+          "state",
+          "state_reason",
+          "tag",
+          "velocity",
+          "visitor"
+        ],
+        "type": "object"
+      },
+      "EventPage": {
+        "properties": {
+          "host": {
+            "description": "The page's host",
+            "type": "string"
+          },
+          "path": {
+            "description": "The page's path; / when the report named only a host",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "path"
+        ],
+        "type": "object"
+      },
+      "EventReadOut": {
+        "properties": {
+          "consumed_at": {
+            "description": "When the event was first consumed with POST /events/{request_id}/consume, RFC 3339 in UTC. Null while it has not been",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document": {
+            "description": "What Fingerly keeps of the submission, present when has_document is true: the schema, request id, time, SDK, IP network, the city-level IP answer, the risk score and triggers, attestation and the velocity decisions. Never the raw signals, the user agent or the address. Its contents are not a public contract.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "event": {
+            "$ref": "#/components/schemas/EventObject",
+            "description": "The identification"
+          },
+          "has_document": {
+            "description": "Whether the archived submission can be read now: false until it has been archived",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "consumed_at",
+          "document",
+          "event",
+          "has_document"
+        ],
+        "type": "object"
+      },
+      "EventRisk": {
+        "properties": {
+          "level": {
+            "description": "low, medium or high, against the project's threshold. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "type": "string"
+          },
+          "score": {
+            "description": "The weighted sum of the signals that counted, 0 to 65,535",
+            "format": "int64",
+            "type": "integer"
+          },
+          "threshold": {
+            "description": "The project's threshold the level was set against. Null on an event recorded before it was kept",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "level",
+          "score",
+          "threshold"
+        ],
+        "type": "object"
+      },
+      "EventSDK": {
+        "properties": {
+          "key_id": {
+            "description": "The SDK key the report was sent with",
+            "type": "string"
+          },
+          "platform": {
+            "description": "The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "web",
+              "ios",
+              "android",
+              "react-native-ios",
+              "react-native-android",
+              "flutter-ios",
+              "flutter-android",
+              "lynx-ios",
+              "lynx-android"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "description": "The SDK's version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id",
+          "platform",
+          "version"
+        ],
+        "type": "object"
+      },
+      "EventSignalGroup": {
+        "properties": {
+          "confidence": {
+            "description": "How sure the group's strongest signal is: low, medium or high. Null unless result is found. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fired": {
+            "description": "The signals that counted in this group, each with its weight. Empty unless result is found",
+            "items": {
+              "$ref": "#/components/schemas/EventFiredSignal"
+            },
+            "type": "array"
+          },
+          "partial": {
+            "description": "True when the group was answered with part of what it reads",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Why the group was not checked. Null unless result is not_checked. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "no_history",
+              "learning",
+              "not_in_report",
+              "not_supported",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "description": "found, not_found or not_checked. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "found",
+              "not_found",
+              "not_checked"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "confidence",
+          "fired",
+          "partial",
+          "reason",
+          "result"
+        ],
+        "type": "object"
+      },
+      "EventSignals": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/EventSignalGroup"
+        },
+        "description": "One entry per signal group, every group on every event. A group added later appears as one more key with the same shape.",
+        "properties": {
+          "active_call": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "android_emulator": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "attestation_failed": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "attestation_missing": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "bootloader_unlocked": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "bot": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "browser_tampering": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "cloned_app": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "custom_root_ca": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "datacenter_proxy": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "developer_tools": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "device_farm": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "device_inconsistent": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "embedded_web_view": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "fingerprint_suppressed": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "high_activity": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "identity_obfuscated": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "incognito_mode": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "instrumentation_detected": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "ios_simulator": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "ip_blocklist": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "ip_reputation": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "jailbroken_device": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "location_spoofing": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "mitm_attack": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "network_anomaly": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "privacy_settings": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "private_profile": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "remote_control": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "report_incomplete": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "residential_proxy": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "rooted_device": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "secondary_user_profile": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "tor": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "virtual_machine": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          },
+          "vpn": {
+            "$ref": "#/components/schemas/EventSignalGroup"
+          }
+        },
+        "required": [
+          "active_call",
+          "android_emulator",
+          "attestation_failed",
+          "attestation_missing",
+          "bootloader_unlocked",
+          "bot",
+          "browser_tampering",
+          "cloned_app",
+          "custom_root_ca",
+          "datacenter_proxy",
+          "developer_tools",
+          "device_farm",
+          "device_inconsistent",
+          "embedded_web_view",
+          "fingerprint_suppressed",
+          "high_activity",
+          "identity_obfuscated",
+          "incognito_mode",
+          "instrumentation_detected",
+          "ios_simulator",
+          "ip_blocklist",
+          "ip_reputation",
+          "jailbroken_device",
+          "location_spoofing",
+          "mitm_attack",
+          "network_anomaly",
+          "privacy_settings",
+          "private_profile",
+          "remote_control",
+          "report_incomplete",
+          "residential_proxy",
+          "rooted_device",
+          "secondary_user_profile",
+          "tor",
+          "virtual_machine",
+          "vpn"
+        ],
+        "type": "object"
+      },
+      "EventVelocity": {
+        "properties": {
+          "hours_1": {
+            "$ref": "#/components/schemas/EventVelocityWindow",
+            "description": "The hour up to and including this event"
+          },
+          "hours_24": {
+            "$ref": "#/components/schemas/EventVelocityWindow",
+            "description": "The 24 hours up to and including this event"
+          },
+          "minutes_5": {
+            "$ref": "#/components/schemas/EventVelocityWindow",
+            "description": "The 5 minutes up to and including this event"
+          }
+        },
+        "required": [
+          "hours_1",
+          "hours_24",
+          "minutes_5"
+        ],
+        "type": "object"
+      },
+      "EventVelocityWindow": {
+        "properties": {
+          "distinct_countries": {
+            "description": "Countries this visitor was seen from. Null when not counted",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "distinct_networks": {
+            "description": "Networks this visitor was seen from. Null when not counted",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "events": {
+            "description": "Identifications of this visitor. Null when not counted",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ip_events": {
+            "description": "Identifications from this address, by anyone. Null when not counted",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "distinct_countries",
+          "distinct_networks",
+          "events",
+          "ip_events"
+        ],
+        "type": "object"
+      },
+      "EventVisitor": {
+        "properties": {
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventAI"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI agent, when kind is ai_bot. Null otherwise"
+          },
+          "confidence": {
+            "description": "How sure the identification is, 0 to 100; 0 when identifiable is false",
+            "format": "int64",
+            "type": "integer"
+          },
+          "first_seen_at": {
+            "description": "When this visitor was first seen, RFC 3339 in UTC. Null when identifiable is false or the time was not recorded",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Who this visitor is, stable across their visits. Null when identifiable is false",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "identifiable": {
+            "description": "False when the report carried too little to identify anyone",
+            "type": "boolean"
+          },
+          "is_new": {
+            "description": "Whether this is the first time this visitor has been seen; false when identifiable is false",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "human, ai_bot, automation or search_crawler. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "human",
+              "ai_bot",
+              "automation",
+              "search_crawler"
+            ],
+            "type": "string"
+          },
+          "last_seen_at": {
+            "description": "When this visitor was seen before this event, RFC 3339 in UTC. Null on a first visit",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ai",
+          "confidence",
+          "first_seen_at",
+          "id",
+          "identifiable",
+          "is_new",
+          "kind",
+          "last_seen_at"
         ],
         "type": "object"
       },
@@ -1414,6 +1743,102 @@
         "required": [
           "available",
           "domains"
+        ],
+        "type": "object"
+      },
+      "IdentifyBackendOut": {
+        "properties": {
+          "attest_key_id": {
+            "description": "As on the client contract",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attest_key_status": {
+            "description": "As on the client contract. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "registered",
+              "valid",
+              "rekey_required",
+              "rejected",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duplicate": {
+            "description": "True when this submission was answered before and this is the first answer again",
+            "type": "boolean"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventObject"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identification. Null on a replay of a submission whose first answer was not kept as an event"
+          },
+          "next_attestation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttestationChallengeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As on the client contract"
+          },
+          "next_mark": {
+            "description": "As on the client contract",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_seal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebSealOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As on the client contract"
+          },
+          "next_ticket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebTicketOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As on the client contract"
+          },
+          "request_id": {
+            "description": "Identifies this submission",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attest_key_id",
+          "attest_key_status",
+          "duplicate",
+          "event",
+          "next_attestation",
+          "next_mark",
+          "next_seal",
+          "next_ticket",
+          "request_id"
         ],
         "type": "object"
       },
@@ -1527,85 +1952,30 @@
       },
       "IdentifyOut": {
         "properties": {
-          "agent": {
-            "description": "What sent the report, by name, as on the event read. Only answered to a secret key called directly",
-            "type": "string"
-          },
-          "agent_version": {
-            "description": "The browser's major version. Only answered to a secret key called directly",
-            "type": "string"
-          },
-          "ai": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AIAgentOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed. Only answered to a secret key called directly"
-          },
-          "anonymity_network": {
-            "description": "Only answered to a secret key called directly",
-            "type": "string"
-          },
-          "asn": {
-            "description": "Only answered to a secret key called directly",
-            "type": "string"
-          },
-          "asn_name": {
-            "description": "Only answered to a secret key called directly",
-            "type": "string"
-          },
           "attest_key_id": {
-            "description": "Native only, present whenever attest was sent: the key_id the server evaluated, copied from attest.key_id",
-            "type": "string"
+            "description": "Native only, set whenever attest was sent: the key_id the server evaluated, copied from attest.key_id",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "attest_key_status": {
-            "description": "Native only, present when attest was sent and the key could be checked: registered (the key was verified, stored and owns the install), valid (an assertion verified against a stored key), rekey_required (the key is unknown or expired), rejected (attestation failed). Absent when it could not be checked: keep the key as it is. New values can be added within API v1, so accept values not listed here.",
+            "description": "Native only, set when attest was sent and the key could be checked: registered (the key was verified, stored and owns the install), valid (an assertion verified against a stored key), rekey_required (the key is unknown or expired), rejected (attestation failed). Null when it could not be checked: keep the key as it is. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "registered",
               "valid",
               "rekey_required",
-              "rejected"
+              "rejected",
+              null
             ],
-            "type": "string"
-          },
-          "checks": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChecksOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "One entry per group that applies on the platform: found, not_found or not_checked. Only answered to a secret key called directly"
-          },
-          "country_code": {
-            "description": "Only answered to a secret key called directly",
-            "type": "string"
-          },
-          "country_name": {
-            "description": "Only answered to a secret key called directly",
-            "type": "string"
-          },
-          "device_kind": {
-            "description": "Only answered to a secret key called directly",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "duplicate": {
-            "description": "This submission was answered before; the verdict replays the first one",
+            "description": "True when this submission was answered before and this is the first answer again",
             "type": "boolean"
-          },
-          "identifiable": {
-            "description": "False when the report carried too little to identify anyone",
-            "type": "boolean"
-          },
-          "ip_network": {
-            "description": "The network the request came from: an IPv4 /24 or an IPv6 /40, such as 203.0.113.0/24. Only answered to a secret key called directly",
-            "type": "string"
           },
           "next_attestation": {
             "anyOf": [
@@ -1616,11 +1986,14 @@
                 "type": "null"
               }
             ],
-            "description": "Fresh attestation challenge ticket and dynamic offer flags for the next native submission"
+            "description": "Native only: a fresh attestation challenge ticket and offer flags for the next submission. Null when none is issued"
           },
           "next_mark": {
-            "description": "Web only, when the report asked for continuity device: the device mark to keep and send as mark from now on. Absent when the mark the report carried stays valid",
-            "type": "string"
+            "description": "Web only, when the report asked for continuity device: the device mark to keep and send as mark from now on. Null when the mark the report carried stays valid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "next_seal": {
             "anyOf": [
@@ -1631,7 +2004,7 @@
                 "type": "null"
               }
             ],
-            "description": "Web only, when the report asked for continuity session and a private window was identified: the session seal to send as seal on the next report from this tab"
+            "description": "Web only, when the report asked for continuity session and a private window was identified: the session seal to send as seal on the next report from this tab. Null otherwise"
           },
           "next_ticket": {
             "anyOf": [
@@ -1642,240 +2015,48 @@
                 "type": "null"
               }
             ],
-            "description": "Web only: a fresh freshness ticket for the next report from this page, so it needs no ticket request"
-          },
-          "os": {
-            "description": "The operating system, without a release. Only answered to a secret key called directly",
-            "type": "string"
-          },
-          "reason": {
-            "description": "Why enrichment did not happen. Only answered to a secret key; a browser or app reads it on the server-side event read",
-            "type": "string"
+            "description": "Web only: a fresh freshness ticket for the next report from this page, so it needs no ticket request. Null when none is issued"
           },
           "request_id": {
             "description": "Identifies this submission",
             "type": "string"
           },
+          "risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientRisk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The score and its level. Null when the event was not scored, or when the key withholds the score from browsers and apps"
+          },
           "state": {
-            "description": "Whether the address could be enriched. New values can be added within API v1, so accept values not listed here.",
+            "description": "enriched, or unavailable when the address could not be looked up. New values can be added within API v1, so accept values not listed here.",
             "enum": [
               "enriched",
               "unavailable"
             ],
             "type": "string"
           },
-          "suspect_level": {
-            "description": "low, medium or high. Absent whenever suspect_score is. New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "low",
-              "medium",
-              "high"
-            ],
-            "type": "string"
-          },
-          "suspect_score": {
-            "description": "The weighted sum of the signals that fired. Absent when the event was not scored, or from a browser, an app, a proxy or a hosted domain when the key withholds it",
-            "format": "int32",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "triggers": {
-            "description": "What fired, and what each was worth. Only answered to a secret key called directly; everyone else reads them on the server-side event read, webhooks and the dashboard",
-            "items": {
-              "$ref": "#/components/schemas/IdentifyTriggerOut"
-            },
-            "type": "array"
-          },
-          "velocity": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VelocityOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How often this visitor and this address were identified in the last 5 minutes, hour and day. Only answered to a secret key called directly"
-          },
           "visitor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VisitorTimesOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When this visitor was first and last seen. Only answered to a secret key called directly"
-          },
-          "visitor_confidence": {
-            "description": "How sure we are about visitor_id, 0 to 100",
-            "format": "int32",
-            "type": "integer"
-          },
-          "visitor_id": {
-            "description": "Who this visitor is, stable across their visits; empty when unidentifiable",
-            "type": "string"
-          },
-          "visitor_is_new": {
-            "description": "Whether this is the first time this visitor has been seen",
-            "type": "boolean"
-          },
-          "visitor_kind": {
-            "description": "human, ai_bot, automation or search_crawler. Only answered to a secret key called directly; everyone else reads it on the server-side event read, webhooks and the dashboard. New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "human",
-              "ai_bot",
-              "automation",
-              "search_crawler"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/ClientVisitor",
+            "description": "Who the visitor is"
           }
         },
         "required": [
-          "identifiable",
+          "attest_key_id",
+          "attest_key_status",
+          "duplicate",
+          "next_attestation",
+          "next_mark",
+          "next_seal",
+          "next_ticket",
           "request_id",
+          "risk",
           "state",
-          "visitor_confidence",
-          "visitor_id",
-          "visitor_is_new"
-        ],
-        "type": "object"
-      },
-      "IdentifyTriggerOut": {
-        "properties": {
-          "confidence": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "low",
-              "medium",
-              "high"
-            ],
-            "type": "string"
-          },
-          "group": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "tor",
-              "ios_simulator",
-              "mitm_attack",
-              "frida_detected",
-              "virtual_machine",
-              "remote_control",
-              "datacenter_proxy",
-              "ip_blocklist",
-              "rooted_device",
-              "bootloader_unlocked",
-              "jailbroken_device",
-              "android_emulator",
-              "cloned_app",
-              "browser_tampering",
-              "fingerprint_suppressed",
-              "identity_obfuscated",
-              "developer_tools",
-              "device_farm",
-              "bot",
-              "ip_reputation",
-              "residential_proxy",
-              "privacy_settings",
-              "embedded_web_view",
-              "high_activity",
-              "location_spoofing",
-              "vpn",
-              "incognito_mode",
-              "active_call",
-              "attestation_missing",
-              "attestation_failed",
-              "device_inconsistent",
-              "report_incomplete",
-              "custom_root_ca",
-              "secondary_user_profile",
-              "private_profile",
-              "network_anomaly"
-            ],
-            "type": "string"
-          },
-          "signal": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "incognito",
-              "private_recurrence",
-              "tampering",
-              "antidetect_browser",
-              "automation",
-              "fetch_metadata_missing",
-              "web_ticket_missing",
-              "web_ticket_invalid",
-              "bad_bot",
-              "ai_spoofed",
-              "device_farm",
-              "high_activity",
-              "virtual_machine",
-              "fingerprint_suppressed",
-              "identity_obfuscated",
-              "embedded_web_view",
-              "privacy_settings",
-              "remote_control",
-              "developer_tools",
-              "geo_mismatch",
-              "device_inconsistent",
-              "report_incomplete",
-              "vpn_public",
-              "vpn_os_mismatch",
-              "vpn_relay",
-              "vpn_low_confidence",
-              "vpn_medium_confidence",
-              "vpn_high_confidence",
-              "tor",
-              "proxy",
-              "residential_proxy",
-              "residential_proxy_low_confidence",
-              "residential_proxy_medium_confidence",
-              "residential_proxy_high_confidence",
-              "ip_blocklist_email_spam",
-              "ip_blocklist_attack_source",
-              "ip_abuser",
-              "datacenter_ip",
-              "bogon_ip",
-              "anycast_ip",
-              "emulator",
-              "root_apps",
-              "bootloader_unlocked",
-              "app_cloner",
-              "play_device_integrity_failed",
-              "play_app_unrecognized",
-              "device_activity_high",
-              "device_activity_very_high",
-              "frida",
-              "mitm_attack",
-              "active_call",
-              "attestation_failed",
-              "attestation_missing",
-              "attestation_downgrade",
-              "probe_errors",
-              "custom_root_ca",
-              "secondary_user_profile",
-              "private_profile",
-              "vpn_mobile",
-              "jailbreak",
-              "simulator",
-              "repeated_reinstall"
-            ],
-            "type": "string"
-          },
-          "weight": {
-            "description": "What this signal added to the score",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "signal"
+          "visitor"
         ],
         "type": "object"
       },
@@ -2295,6 +2476,75 @@
         ],
         "type": "object"
       },
+      "Refusal": {
+        "properties": {
+          "project_id": {
+            "description": "The key's project. Null when the request named no key that exists",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why the request was refused. New values can be added within API v1, so accept values not listed here.",
+            "enum": [
+              "rate_limited",
+              "no_credit",
+              "app_not_allowed",
+              "secret_key_in_app",
+              "origin_not_allowed",
+              "app_not_configured",
+              "organization_suspended",
+              "billing_blocked"
+            ],
+            "type": "string"
+          },
+          "request_id": {
+            "description": "Identifies the refused request",
+            "type": "string"
+          },
+          "retry_after_seconds": {
+            "description": "When a rate refusal can be retried. Null for any other reason",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "Which limit refused the request. Null when none applies",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sdk_key_id": {
+            "description": "The SDK key the request was sent with",
+            "type": "string"
+          },
+          "status": {
+            "description": "The HTTP status the request was answered with",
+            "format": "int64",
+            "type": "integer"
+          },
+          "suppressed": {
+            "description": "How many refusals of the same reason were folded into this one since the last one sent",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "reason",
+          "request_id",
+          "retry_after_seconds",
+          "scope",
+          "sdk_key_id",
+          "status",
+          "suppressed"
+        ],
+        "type": "object"
+      },
       "RiskWeightsOut": {
         "properties": {
           "max_weight": {
@@ -2408,7 +2658,7 @@
                 "play_app_unrecognized",
                 "device_activity_high",
                 "device_activity_very_high",
-                "frida",
+                "instrumentation",
                 "mitm_attack",
                 "active_call",
                 "attestation_failed",
@@ -2487,260 +2737,6 @@
           "consumed_at",
           "first",
           "request_id"
-        ],
-        "type": "object"
-      },
-      "SDKEventOut": {
-        "properties": {
-          "agent": {
-            "description": "What sent the report, by name. A browser is Brave, Chrome, DuckDuckGo, Edge, Firefox, Opera, Safari, Samsung Internet, Tor Browser, Vivaldi or Yandex Browser. It also names apps (iOS App, Android App, App web view), crawlers, AI agents and tools, so accept values not listed here",
-            "type": "string"
-          },
-          "agent_version": {
-            "description": "The browser's major version",
-            "type": "string"
-          },
-          "ai": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AIAgentOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Present when visitor_kind is ai_bot: who operates the agent, what its traffic is for, and whether its claim was confirmed"
-          },
-          "anonymity_network": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "tor",
-              "relay",
-              "vpn",
-              "proxy",
-              "hosting"
-            ],
-            "type": "string"
-          },
-          "asn": {
-            "type": "string"
-          },
-          "asn_name": {
-            "type": "string"
-          },
-          "checks": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChecksOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "One entry per group that applies on the platform: found, not_found or not_checked. Absent on an event that was not scored or was stored before checks existed"
-          },
-          "consumed_at": {
-            "description": "When the event was first consumed with POST /events/{request_id}/consume. Absent while it has not been",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "country_code": {
-            "type": "string"
-          },
-          "country_name": {
-            "type": "string"
-          },
-          "device_kind": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "desktop",
-              "mobile",
-              "tablet",
-              "server"
-            ],
-            "type": "string"
-          },
-          "document": {
-            "description": "What Fingerly keeps of the submission, present when has_document is true: the schema, request id, time, SDK, IP network, the city-level IP answer, the risk score and triggers, attestation and the velocity decisions. Never the raw signals, the user agent or the address. Its contents are not a public contract.",
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "environment": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "production",
-              "staging",
-              "development"
-            ],
-            "type": "string"
-          },
-          "has_document": {
-            "type": "boolean"
-          },
-          "ip_network": {
-            "description": "The network the request came from: an IPv4 /24 or an IPv6 /40, such as 203.0.113.0/24",
-            "type": "string"
-          },
-          "occurred_at": {
-            "type": "string"
-          },
-          "origin": {
-            "type": "string"
-          },
-          "os": {
-            "description": "The operating system, without a release. New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "Android",
-              "ChromeOS",
-              "iOS",
-              "Linux",
-              "macOS",
-              "Windows"
-            ],
-            "type": "string"
-          },
-          "platform": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "web",
-              "android",
-              "ios"
-            ],
-            "type": "string"
-          },
-          "project_id": {
-            "description": "The project the event belongs to",
-            "type": "string"
-          },
-          "reason": {
-            "description": "Why enrichment did not happen, on an unavailable event",
-            "type": "string"
-          },
-          "request_id": {
-            "type": "string"
-          },
-          "sdk_platform": {
-            "description": "The SDK that sent the report: web, ios, android, or a bridge such as react-native-ios or flutter-android",
-            "type": "string"
-          },
-          "sdk_version": {
-            "type": "string"
-          },
-          "state": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "enriched",
-              "unavailable"
-            ],
-            "type": "string"
-          },
-          "suspect_level": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "low",
-              "medium",
-              "high"
-            ],
-            "type": "string"
-          },
-          "suspect_score": {
-            "format": "int32",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "tag": {
-            "type": "string"
-          },
-          "triggers": {
-            "items": {
-              "$ref": "#/components/schemas/EventTriggerOut"
-            },
-            "type": "array"
-          },
-          "url_host": {
-            "type": "string"
-          },
-          "url_path": {
-            "type": "string"
-          },
-          "velocity": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VelocityOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How often this visitor and this address were identified in the 5 minutes, hour and day before and including this event"
-          },
-          "visitor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VisitorTimesOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When this visitor was first and last seen, as of this event"
-          },
-          "visitor_id": {
-            "type": "string"
-          },
-          "visitor_kind": {
-            "description": "New values can be added within API v1, so accept values not listed here.",
-            "enum": [
-              "human",
-              "ai_bot",
-              "automation",
-              "search_crawler"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "environment",
-          "has_document",
-          "occurred_at",
-          "platform",
-          "request_id",
-          "sdk_platform",
-          "sdk_version",
-          "state",
-          "triggers",
-          "visitor_id"
-        ],
-        "type": "object"
-      },
-      "SDKEventsOut": {
-        "properties": {
-          "page": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "page_size": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/EventRowOut"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "page",
-          "page_size",
-          "rows"
         ],
         "type": "object"
       },
@@ -2960,6 +2956,9 @@
       },
       "SignalGroupOut": {
         "properties": {
+          "category": {
+            "type": "string"
+          },
           "description": {
             "type": "string"
           },
@@ -2981,7 +2980,7 @@
               "tor",
               "ios_simulator",
               "mitm_attack",
-              "frida_detected",
+              "instrumentation_detected",
               "virtual_machine",
               "remote_control",
               "datacenter_proxy",
@@ -3047,6 +3046,7 @@
           }
         },
         "required": [
+          "category",
           "description",
           "key",
           "label",
@@ -3121,7 +3121,7 @@
               "play_app_unrecognized",
               "device_activity_high",
               "device_activity_very_high",
-              "frida",
+              "instrumentation",
               "mitm_attack",
               "active_call",
               "attestation_failed",
@@ -3325,77 +3325,6 @@
         ],
         "type": "object"
       },
-      "VelocityOut": {
-        "properties": {
-          "distinct_countries": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VelocityWindowOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Distinct countries this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 16, meaning 16 or more"
-          },
-          "distinct_networks": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VelocityWindowOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Distinct networks (an IPv4 /24 or an IPv6 /40) this visitor (an install, in an app) came from in this project, environment and platform, including this request's. Exact to the minute. At most 48, meaning 48 or more; can rarely be one low"
-          },
-          "events": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VelocityWindowOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Identifications of this visitor (an install, in an app) in this project, environment and platform. minutes_5 is the exact last five minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more"
-          },
-          "ip_events": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VelocityWindowOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Identifications from this request's address, by any visitor, in this project, environment and platform. minutes_5 covers the last five to ten minutes; hours_1 and hours_24 cover at least their window and at most five minutes or an hour more"
-          }
-        },
-        "type": "object"
-      },
-      "VelocityWindowOut": {
-        "properties": {
-          "hours_1": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "hours_24": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "minutes_5": {
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "hours_1",
-          "hours_24",
-          "minutes_5"
-        ],
-        "type": "object"
-      },
       "VisitorErasureOut": {
         "properties": {
           "completed_at": {
@@ -3441,22 +3370,6 @@
         },
         "required": [
           "erasures"
-        ],
-        "type": "object"
-      },
-      "VisitorTimesOut": {
-        "properties": {
-          "first_seen_at": {
-            "description": "When this visitor ID was created in this project, RFC 3339 UTC with milliseconds",
-            "type": "string"
-          },
-          "last_seen_at": {
-            "description": "The last time this visitor was identified before this request, RFC 3339 UTC with milliseconds. Exact within the last 25 hours, otherwise to within a day. Absent for a new visitor. Visitors are per project, so a visit in another environment counts",
-            "type": "string"
-          }
-        },
-        "required": [
-          "first_seen_at"
         ],
         "type": "object"
       },
@@ -3681,6 +3594,94 @@
           "secret_last4",
           "status",
           "url"
+        ],
+        "type": "object"
+      },
+      "WebhookEventOut": {
+        "properties": {
+          "created_at": {
+            "description": "When the event happened, RFC 3339 in UTC",
+            "format": "date-time",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/EventObject",
+            "description": "The event object, as the event read answers it"
+          },
+          "environment": {
+            "description": "live or test",
+            "type": "string"
+          },
+          "id": {
+            "description": "Identifies this webhook event; the same on every retry of it",
+            "type": "string"
+          },
+          "organization_id": {
+            "description": "The organization the event belongs to",
+            "type": "string"
+          },
+          "type": {
+            "description": "identification.completed or visitor.suspect",
+            "type": "string"
+          },
+          "version": {
+            "description": "The envelope version, 1",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created_at",
+          "data",
+          "environment",
+          "id",
+          "organization_id",
+          "type",
+          "version"
+        ],
+        "type": "object"
+      },
+      "WebhookRefusedOut": {
+        "properties": {
+          "created_at": {
+            "description": "When the request was refused, RFC 3339 in UTC",
+            "format": "date-time",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Refusal",
+            "description": "Which request was refused, and why"
+          },
+          "environment": {
+            "description": "live or test",
+            "type": "string"
+          },
+          "id": {
+            "description": "Identifies this webhook event; the same on every retry of it",
+            "type": "string"
+          },
+          "organization_id": {
+            "description": "The organization the event belongs to",
+            "type": "string"
+          },
+          "type": {
+            "description": "identification.refused",
+            "type": "string"
+          },
+          "version": {
+            "description": "The envelope version, 1",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created_at",
+          "data",
+          "environment",
+          "id",
+          "organization_id",
+          "type",
+          "version"
         ],
         "type": "object"
       },
@@ -3913,7 +3914,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "description": "Identification events from the secret key's own organization and environment, newest first, in a window of at most 30 days that starts at most 30 days ago. There is no total count: a page with fewer rows than `page_size` is the last.",
+        "description": "Identification events from the secret key's own organization and environment, newest first, in a window of at most 30 days that starts at most 30 days ago. Each row is the event object `GET /events/{request_id}` answers as `event`. There is no total count: a page with fewer rows than `page_size` is the last.",
         "operationId": "listEvents",
         "parameters": [
           {
@@ -4079,7 +4080,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SDKEventsOut"
+                  "$ref": "#/components/schemas/EventListOut"
                 }
               }
             },
@@ -4141,7 +4142,7 @@
     },
     "/api/v1/events/{request_id}": {
       "get": {
-        "description": "One identification event by its request ID, from the secret key's own organization and environment. Read it on your server to verify what a client reported before you act on it. An event is normally readable within a few seconds of the identification.",
+        "description": "One identification event by its request ID, from the secret key's own organization and environment. Read it on your server to verify what a client reported before you act on it. `event` is the event object, the same one webhooks and a backend's identify answer carry; `has_document`, `consumed_at` and `document` sit beside it. An event is normally readable within a few seconds of the identification.",
         "operationId": "getEvent",
         "parameters": [
           {
@@ -4158,7 +4159,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SDKEventOut"
+                  "$ref": "#/components/schemas/EventReadOut"
                 }
               }
             },
@@ -4583,7 +4584,7 @@
     },
     "/api/v1/identify": {
       "post": {
-        "description": "Submits the signal report a client SDK collected and answers with the request ID, the visitor ID and its confidence. There is no second call to make.\n\nA browser, an app, a proxy and a hosted domain also receive `suspect_score` and `suspect_level`, unless the key withholds them, and never `triggers`. A secret key called directly from a backend receives the score, the level and the `triggers`.\n\nThe client SDKs build and send this request. `signals` is produced by them and is not a public contract. Send an `Idempotency-Key` header, and the same value on every retry, so a retried identification is answered and charged once.\n\nThe `X-Request-Id` response header names this HTTP exchange, for support and logs. It is not the `request_id` in the body, which names the identification and is what `GET /events/{request_id}` reads.",
+        "description": "Submits the signal report a client SDK collected and answers with the verdict. There is no second call to make.\n\nA browser, an app, a proxy and a hosted domain receive `IdentifyOut`: the request ID, the state, the `visitor` (`id`, `identifiable`, `is_new`, `confidence`) and the `risk` score and level, which is null when the key withholds it. A secret key called directly from a backend receives `IdentifyBackendOut`: the whole `event`, as `GET /events/{request_id}` reads it.\n\nThe client SDKs build and send this request. `signals` is produced by them and is not a public contract. Send an `Idempotency-Key` header, and the same value on every retry, so a retried identification is answered and charged once.\n\nThe `X-Request-Id` response header names this HTTP exchange, for support and logs. It is not the `request_id` in the body, which names the identification and is what `GET /events/{request_id}` reads.",
         "operationId": "identifyVisitor",
         "requestBody": {
           "content": {
@@ -4600,7 +4601,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IdentifyOut"
+                  "description": "IdentifyOut to a public key and to any caller through a proxy or a hosted domain; IdentifyBackendOut to a secret key called directly from a backend. The two are told apart by the key that was sent: a backend answer carries event, a client answer carries visitor.",
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/IdentifyOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/IdentifyBackendOut"
+                    }
+                  ]
                 }
               }
             },
@@ -7795,7 +7804,7 @@
     },
     "/api/v1/management/organizations/{organization_id}/sdk-keys/{sdk_key_id}/client-response": {
       "put": {
-        "description": "With `hide_score` true, a browser, an app, a proxy and a hosted domain using this key get no `suspect_score` and no `suspect_level`; both fields are absent from the answer. The event is still scored and stored, and a secret key called directly, the event read, webhooks and the dashboard still see everything. Takes effect on the next request.",
+        "description": "With `hide_score` true, a browser, an app, a proxy and a hosted domain using this key get `risk: null` in the answer. The event is still scored and stored, and a secret key called directly, the event read, webhooks and the dashboard still see everything. Takes effect on the next request.",
         "operationId": "setWhatKeyPublicCallersAreTold",
         "parameters": [
           {
@@ -9890,6 +9899,71 @@
       "name": "Management API"
     }
   ],
+  "webhooks": {
+    "identification.completed": {
+      "post": {
+        "description": "Sent for every finished identification. data is the event object, as GET /events/{request_id} answers it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEventOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "2XX": {
+            "description": "Any 2xx status acknowledges the delivery; anything else is retried."
+          }
+        },
+        "summary": "An identification finished"
+      }
+    },
+    "identification.refused": {
+      "post": {
+        "description": "Sent when a request was refused before it was identified, at most once a second per key and reason; suppressed counts the refusals folded into this one.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookRefusedOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "2XX": {
+            "description": "Any 2xx status acknowledges the delivery; anything else is retried."
+          }
+        },
+        "summary": "An identification was refused"
+      }
+    },
+    "visitor.suspect": {
+      "post": {
+        "description": "Sent when an identification's risk level is high, with the same data as identification.completed. A subscriber to both receives the event twice; subscribe to one.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEventOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "2XX": {
+            "description": "Any 2xx status acknowledges the delivery; anything else is retried."
+          }
+        },
+        "summary": "A visitor scored high"
+      }
+    }
+  },
   "x-categories": [
     "Client API",
     "Server API",

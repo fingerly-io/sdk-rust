@@ -127,13 +127,12 @@ macro_rules! wire_enum {
 wire_enum! {
     /// A signal group or raw detector identifier.
     ///
-    /// [`EventTrigger::group`](crate::EventTrigger::group) carries signal
-    /// groups, the names a console shows, such as [`Signal::Vpn`], and so do
-    /// the keys of [`Checks`](crate::Checks).
-    /// [`EventTrigger::signal`](crate::EventTrigger::signal) and
+    /// The keys of [`EventSignals`](crate::EventSignals) are signal groups,
+    /// the names a console shows, such as [`Signal::Vpn`].
+    /// [`EventFiredSignal::signal`](crate::EventFiredSignal::signal) and
     /// [`EventRiskTrigger::signal`](crate::EventRiskTrigger::signal) carry the
-    /// raw detectors behind them, such as [`Signal::VpnPublic`]. Some names,
-    /// such as [`Signal::DeviceFarm`], are both.
+    /// signals behind them, such as [`Signal::VpnPublic`]. Some names, such as
+    /// [`Signal::DeviceFarm`], are both.
     pub enum Signal {
         /// Group and detector: a Tor exit node.
         Tor = "tor",
@@ -170,8 +169,8 @@ wire_enum! {
         DeviceFarm = "device_farm",
         /// Group and detector: a proxy intercepting the app's own TLS.
         MitmAttack = "mitm_attack",
-        /// Group: an instrumentation framework attached to the process.
-        FridaDetected = "frida_detected",
+        /// Group: an instrumentation toolkit attached to the app's process.
+        InstrumentationDetected = "instrumentation_detected",
         /// Group: an edited browser runtime or engine contradiction.
         BrowserTampering = "browser_tampering",
         /// Group and detector: a report too thin to identify anyone.
@@ -271,8 +270,8 @@ wire_enum! {
         DeviceActivityHigh = "device_activity_high",
         /// Detector: the highest recent Play Integrity device activity.
         DeviceActivityVeryHigh = "device_activity_very_high",
-        /// Detector: an instrumentation framework attached to the process.
-        Frida = "frida",
+        /// Detector: an instrumentation toolkit attached to the app's process.
+        Instrumentation = "instrumentation",
         /// Detector: an edited client runtime or patched natives.
         Tampering = "tampering",
         /// Detector: a browser built to defeat fingerprinting.
@@ -329,26 +328,30 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// The answer one signal group's check gave on an event, in
-    /// [`Check::result`](crate::Check::result).
+    /// The answer one signal group gave on an event, in
+    /// [`EventSignalGroup::result`](crate::EventSignalGroup::result).
     pub enum CheckResult {
-        /// The group was found. [`Check::confidence`](crate::Check::confidence)
-        /// says how sure.
+        /// The group was found.
+        /// [`EventSignalGroup::confidence`](crate::EventSignalGroup::confidence)
+        /// says how sure, and
+        /// [`EventSignalGroup::fired`](crate::EventSignalGroup::fired) lists
+        /// the signals that counted.
         Found = "found",
         /// Checked and not found. It does not prove the group is absent;
-        /// [`Check::partial`](crate::Check::partial) marks an answer where some
-        /// of the group's checks could not run.
+        /// [`EventSignalGroup::partial`](crate::EventSignalGroup::partial)
+        /// marks an answer where some of the group's checks could not run.
         NotFound = "not_found",
         /// The group was not checked on this event;
-        /// [`Check::reason`](crate::Check::reason) says why.
+        /// [`EventSignalGroup::reason`](crate::EventSignalGroup::reason) says
+        /// why.
         NotChecked = "not_checked",
     }
 }
 
 wire_enum! {
     /// Why a signal group was not checked, in
-    /// [`Check::reason`](crate::Check::reason). The server may add reasons, so
-    /// keep a wildcard arm.
+    /// [`EventSignalGroup::reason`](crate::EventSignalGroup::reason). The
+    /// server may add reasons, so keep a wildcard arm.
     pub enum CheckReason {
         /// The check needs request history, and none could be read for this
         /// event.
@@ -359,7 +362,7 @@ wire_enum! {
         /// The evidence the check needs is not in this event, such as on an
         /// embedded report.
         NotInReport = "not_in_report",
-        /// Fingerly does not run the check on this platform yet.
+        /// Fingerly does not run the group on this platform.
         NotSupported = "not_supported",
     }
 }
@@ -426,21 +429,41 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// Whether an event was enriched.
+    /// Whether an event was enriched:
+    /// [`EventObject::state`](crate::EventObject::state).
     pub enum EventState {
-        /// Accepted and not written yet. An event read answers this as
-        /// an error rather than an event, so a read event is never in it.
-        Pending = "pending",
-        /// The network lookup ran.
+        /// The address was looked up.
         Enriched = "enriched",
-        /// The network lookup could not run; [`Event::reason`](crate::Event::reason)
+        /// The address could not be looked up;
+        /// [`EventObject::state_reason`](crate::EventObject::state_reason)
         /// says why.
         Unavailable = "unavailable",
     }
 }
 
 wire_enum! {
-    /// The kind of network that hid the visitor's address.
+    /// Why an event is [`EventState::Unavailable`]:
+    /// [`EventObject::state_reason`](crate::EventObject::state_reason). The
+    /// server may add reasons, so keep a wildcard arm.
+    pub enum StateReason {
+        /// No address database is configured.
+        NoIpDatabase = "no-ip-database",
+        /// The client address could not be used.
+        ClientAddressUnusable = "client-address-unusable",
+        /// The address database is configured but was not loaded yet.
+        IpDatabaseNotLoaded = "ip-database-not-loaded",
+        /// The address's record could not be read.
+        IpDatabaseRecordUnreadable = "ip-database-record-unreadable",
+        /// No address lookup was available to the request.
+        NoEnricherConfigured = "no-enricher-configured",
+        /// Any other reason.
+        Unknown = "unknown",
+    }
+}
+
+wire_enum! {
+    /// The kind of anonymizing network the address belongs to:
+    /// [`EventNetwork::anonymity`](crate::EventNetwork::anonymity).
     pub enum AnonymityNetwork {
         /// A Tor exit node.
         Tor = "tor",
@@ -452,6 +475,8 @@ wire_enum! {
         Proxy = "proxy",
         /// A hosting provider.
         Hosting = "hosting",
+        /// An ordinary address, on no anonymizing network.
+        None = "none",
     }
 }
 
@@ -460,7 +485,7 @@ wire_enum! {
     pub enum VisitorKind {
         /// A person in an ordinary browser or app.
         Human = "human",
-        /// An AI agent; [`Event::ai`](crate::Event::ai) names it.
+        /// An AI agent; [`EventVisitor::ai`](crate::EventVisitor::ai) names it.
         AiBot = "ai_bot",
         /// A browser driven by automation software.
         Automation = "automation",
@@ -675,8 +700,9 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// The scoring profile an event was scored under. It is coarser than the
-    /// SDK platform: a React Native app on iOS is scored as
+    /// The platform an event was scored as:
+    /// [`EventDevice::platform`](crate::EventDevice::platform). It is coarser
+    /// than the SDK platform: a React Native app on iOS is scored as
     /// [`RiskPlatform::Ios`].
     pub enum RiskPlatform {
         /// A browser.
@@ -701,9 +727,10 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// The browsers [`Event::agent`](crate::Event::agent) can name. That
-    /// field also names apps, crawlers, AI agents and tools, so it is not a
-    /// closed set: compare with these and let any other value through.
+    /// The browsers [`EventDeviceAgent::name`](crate::EventDeviceAgent::name)
+    /// can name. That field also names apps, crawlers, AI agents and tools, so
+    /// it is not a closed set: compare with these and let any other value
+    /// through.
     pub enum Browser {
         /// Brave.
         Brave = "Brave",
@@ -732,8 +759,8 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// The operating systems [`Event::os`](crate::Event::os) can name,
-    /// without a release.
+    /// The operating systems [`EventDevice::os`](crate::EventDevice::os) can
+    /// name, without a release.
     pub enum OperatingSystem {
         /// Android.
         Android = "Android",
@@ -751,10 +778,9 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// The SDKs [`Event::sdk_platform`](crate::Event::sdk_platform) can name.
-    /// It is finer than the scoring profile in
-    /// [`Event::platform`](crate::Event::platform): a Flutter app on iOS is
-    /// scored as iOS.
+    /// The SDKs [`EventSdk::platform`](crate::EventSdk::platform) can name.
+    /// It is finer than [`EventDevice::platform`](crate::EventDevice::platform):
+    /// a Flutter app on iOS is scored as iOS.
     pub enum SdkPlatform {
         /// The browser SDK, and the framework packages built on it.
         Web = "web",
@@ -778,8 +804,8 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// What the fingerprint was taken on:
-    /// [`Event::device_kind`](crate::Event::device_kind).
+    /// What the report was taken on:
+    /// [`EventDevice::kind`](crate::EventDevice::kind).
     pub enum DeviceKind {
         /// A desktop or laptop.
         Desktop = "desktop",
@@ -793,8 +819,8 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// Why identify requests were refused: the `reason` of an
-    /// `identification.refused` webhook.
+    /// Why identify requests were refused:
+    /// [`Refusal::reason`](crate::Refusal::reason).
     pub enum RefusalReason {
         /// The key has expired.
         ExpiredKey = "expired_key",
@@ -822,7 +848,7 @@ wire_enum! {
 wire_enum! {
     /// Which limit refused a request:
     /// [`ApiError::rate_limit_scope`](crate::ApiError::rate_limit_scope), and
-    /// the `scope` of an `identification.refused` webhook for `rate_limited`.
+    /// [`Refusal::scope`](crate::Refusal::scope) for `rate_limited`.
     pub enum RateLimitScope {
         /// The key's own limit.
         Key = "key",

@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{not_found_body, pending_body, Canned, TestServer, SECRET_KEY};
+use common::{event_object, not_found_body, pending_body, Canned, TestServer, SECRET_KEY};
 use fingerly::{Error, Fingerly, VerifyOptions, VerifyReason, DEFAULT_MAX_AGE_SECONDS};
 
 fn client(server: &TestServer) -> Fingerly {
@@ -20,38 +20,39 @@ fn ago(seconds: i64) -> String {
         .unwrap()
 }
 
-/// An event body whose checked fields the test chooses. `None` leaves the
-/// field out.
+/// An event read whose checked keys the test chooses. `None` writes the key
+/// as `null`: an unscored event has `risk: null`, an unidentifiable one
+/// `visitor.identifiable: false` with `visitor.id: null`.
 fn event(
     occurred_at: Option<&str>,
     tag: Option<&str>,
     visitor_id: Option<&str>,
-    score: Option<i32>,
+    score: Option<u32>,
 ) -> Canned {
-    let mut body = serde_json::json!({
-        "request_id": "req_1",
-        "state": "enriched",
-        "environment": "production",
-        "platform": "web",
-        "sdk_platform": "web",
-        "sdk_version": "1.0.0",
-        "triggers": [],
+    let mut event = event_object("req_1");
+    event["occurred_at"] = occurred_at.unwrap_or_default().into();
+    event["tag"] = tag.into();
+    match visitor_id {
+        Some(id) => event["visitor"]["id"] = id.into(),
+        None => {
+            event["visitor"]["id"] = serde_json::Value::Null;
+            event["visitor"]["identifiable"] = false.into();
+            event["visitor"]["confidence"] = 0.into();
+        }
+    }
+    match score {
+        Some(score) => event["risk"]["score"] = score.into(),
+        None => {
+            event["risk"] = serde_json::Value::Null;
+            event["signals"] = serde_json::Value::Null;
+        }
+    }
+    let body = serde_json::json!({
+        "event": event,
         "has_document": false,
+        "consumed_at": null,
+        "document": null,
     });
-    let object = body.as_object_mut().unwrap();
-    if let Some(visitor_id) = visitor_id {
-        object.insert("visitor_id".into(), visitor_id.into());
-    }
-    if let Some(occurred_at) = occurred_at {
-        object.insert("occurred_at".into(), occurred_at.into());
-    }
-    if let Some(tag) = tag {
-        object.insert("tag".into(), tag.into());
-    }
-    if let Some(score) = score {
-        object.insert("suspect_score".into(), score.into());
-        object.insert("suspect_level".into(), "low".into());
-    }
     Canned::json(200, body.to_string())
 }
 
@@ -156,7 +157,9 @@ async fn verifies_reads_then_consumes_once() {
     assert!(verification.ok);
     assert_eq!(verification.reason, VerifyReason::Ok);
     assert_eq!(verification.reason_str(), "");
-    assert_eq!(verification.event.unwrap().visitor_id, "vis_1");
+    let event = verification.event.unwrap();
+    assert_eq!(event.visitor.id.as_deref(), Some("vis_1"));
+    assert_eq!(event.request_id, "req_1");
     let requests = server.requests();
     assert_eq!(requests.len(), 2);
     assert_eq!(requests[0].method, "GET");
@@ -321,16 +324,46 @@ async fn tag_mismatch() {
 
 #[tokio::test]
 async fn unidentifiable() {
-    for visitor_id in [Some(""), None] {
-        let (reason, has_event) = refused(
-            event(Some(&ago(10)), Some("checkout"), visitor_id, Some(12)),
-            VerifyOptions::new().tag("checkout"),
-        )
-        .await;
-        assert_eq!(reason, VerifyReason::Unidentifiable, "{visitor_id:?}");
-        assert_eq!(reason.as_str(), "unidentifiable");
-        assert!(has_event);
-    }
+    let (reason, has_event) = refused(
+        event(Some(&ago(10)), Some("checkout"), None, Some(12)),
+        VerifyOptions::new().tag("checkout"),
+    )
+    .await;
+    assert_eq!(reason, VerifyReason::Unidentifiable);
+    assert_eq!(reason.as_str(), "unidentifiable");
+    assert!(has_event);
+}
+
+/// The decision reads `visitor.identifiable`, not whether an id is present.
+#[tokio::test]
+async fn unidentifiable_reads_the_identifiable_flag() {
+    let mut body: serde_json::Value = serde_json::from_str(&common::event_body("req_1")).unwrap();
+    body["event"]["occurred_at"] = ago(10).into();
+    body["event"]["tag"] = "checkout".into();
+    body["event"]["visitor"]["identifiable"] = false.into();
+    let (reason, _) = refused(
+        Canned::json(200, body.to_string()),
+        VerifyOptions::new().tag("checkout"),
+    )
+    .await;
+    assert_eq!(reason, VerifyReason::Unidentifiable);
+}
+
+/// A scored event with a score of zero is scored: zero is not "no score".
+#[tokio::test]
+async fn a_score_of_zero_is_scored() {
+    let server = TestServer::start(vec![
+        event(Some(&ago(10)), Some("checkout"), Some("vis_1"), Some(0)),
+        consumed(),
+    ])
+    .await;
+    let verification = client(&server)
+        .events()
+        .verify("req_1", VerifyOptions::new().tag("checkout"))
+        .await
+        .unwrap();
+    assert!(verification.ok);
+    assert_eq!(verification.event.unwrap().score(), Some(0));
 }
 
 #[tokio::test]

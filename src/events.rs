@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::enums::{AiAgentId, AiProvider, AiPurpose, SuspectLevel, VisitorKind};
 use crate::errors::{Error, Result};
-use crate::models::{Event, EventPage};
+use crate::event_object::{EventList, EventObject, EventRead};
 use crate::transport::Transport;
 
 /// Everything outside the unreserved set is escaped, so a request id can never
@@ -209,7 +209,24 @@ impl EventsClient {
     /// [`retry_after`](Error::retry_after) says when to try again. One for
     /// which [`Error::is_event_not_found`] is true means it was never issued
     /// or is past retention. Neither is retried.
-    pub async fn get(&self, request_id: &str) -> Result<Event> {
+    ///
+    /// ```no_run
+    /// # async fn run(fingerly: fingerly::Fingerly) -> fingerly::Result<()> {
+    /// use fingerly::{Signal, SuspectLevel};
+    ///
+    /// let read = fingerly.events().get("req_…").await?;
+    /// let event = &read.event;
+    /// if event.risk.as_ref().is_some_and(|risk| risk.level == SuspectLevel::High) {
+    ///     /* step up */
+    /// }
+    /// let vpn = event.signals.as_ref().and_then(|signals| signals.get(Signal::Vpn));
+    /// if vpn.is_some_and(|group| group.is_found()) {
+    ///     /* a VPN counted against the visitor */
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn get(&self, request_id: &str) -> Result<EventRead> {
         // URL parsers resolve a dot segment even when it is percent-encoded,
         // so escaping cannot keep these in the path: `.` and the empty id
         // would name the list route, and `..` a route above it, key attached.
@@ -231,7 +248,7 @@ impl EventsClient {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn list(&self, params: EventListParams) -> Result<EventPage> {
+    pub async fn list(&self, params: EventListParams) -> Result<EventList> {
         let body = self
             .transport
             .get_json(&format!("/events{}", params.query()?))
@@ -264,13 +281,15 @@ impl EventsClient {
     ///    cannot be read.
     /// 3. [`VerifyReason::TagMismatch`]: a [`tag`](VerifyOptions::tag) was
     ///    given and the event's tag is not exactly that.
-    /// 4. [`VerifyReason::Unidentifiable`]: it has no visitor id.
-    /// 5. [`VerifyReason::Unscored`]: it has no suspect score.
+    /// 4. [`VerifyReason::Unidentifiable`]: the event's
+    ///    [`visitor.identifiable`](crate::EventVisitor::identifiable) is false.
+    /// 5. [`VerifyReason::Unscored`]: the event's [`risk`](EventObject::risk)
+    ///    is `None`.
     /// 6. [`VerifyReason::AlreadyConsumed`]: it was consumed before. Only
     ///    checked, by consuming it, when every check above passed and
     ///    [`consume`](VerifyOptions::consume) is on.
     ///
-    /// The score, level and triggers are never judged here: that policy is
+    /// The score, level and signals are never judged here: that policy is
     /// the caller's, on the returned [`Verification::event`]. Any other
     /// failure, a pending event included, is returned as an error.
     ///
@@ -297,7 +316,7 @@ impl EventsClient {
         }
 
         let event = match self.get(request_id).await {
-            Ok(event) => event,
+            Ok(read) => read.event,
             Err(error) if error.is_event_not_found() => {
                 return Ok(Verification::failed(VerifyReason::NotFound, None));
             }
@@ -312,13 +331,13 @@ impl EventsClient {
                 return Ok(Verification::failed(VerifyReason::TagMismatch, Some(event)));
             }
         }
-        if event.visitor_id.is_empty() {
+        if !event.visitor.identifiable {
             return Ok(Verification::failed(
                 VerifyReason::Unidentifiable,
                 Some(event),
             ));
         }
-        if event.suspect_score.is_none() {
+        if event.risk.is_none() {
             return Ok(Verification::failed(VerifyReason::Unscored, Some(event)));
         }
 
@@ -420,9 +439,9 @@ pub enum VerifyReason {
     TooOld,
     /// It does not carry the expected tag.
     TagMismatch,
-    /// It has no visitor id.
+    /// Its visitor is not identifiable.
     Unidentifiable,
-    /// It has no suspect score.
+    /// It was not scored: it has no risk.
     Unscored,
     /// It was consumed before.
     AlreadyConsumed,
@@ -460,11 +479,11 @@ pub struct Verification {
     /// [`ok`](Self::ok).
     pub reason: VerifyReason,
     /// The event read. `None` only for [`VerifyReason::NotFound`].
-    pub event: Option<Event>,
+    pub event: Option<EventObject>,
 }
 
 impl Verification {
-    fn failed(reason: VerifyReason, event: Option<Event>) -> Self {
+    fn failed(reason: VerifyReason, event: Option<EventObject>) -> Self {
         Verification {
             ok: false,
             reason,
@@ -599,13 +618,13 @@ trait WithRaw {
     fn set_raw(&mut self, raw: serde_json::Value);
 }
 
-impl WithRaw for Event {
+impl WithRaw for EventRead {
     fn set_raw(&mut self, raw: serde_json::Value) {
         self.raw = raw;
     }
 }
 
-impl WithRaw for EventPage {
+impl WithRaw for EventList {
     fn set_raw(&mut self, raw: serde_json::Value) {
         self.raw = raw;
     }

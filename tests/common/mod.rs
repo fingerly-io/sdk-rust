@@ -79,14 +79,37 @@ impl Canned {
     }
 }
 
-/// The event body the happy-path tests read back.
+/// One response body of the vendored contract fixtures, by fixture name.
+pub fn fixture_body(name: &str) -> serde_json::Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("contract/fixtures.json");
+    let raw = std::fs::read(path).expect("read fixtures.json");
+    let fixtures: serde_json::Value = serde_json::from_slice(&raw).expect("decode fixtures.json");
+    fixtures["responses"]
+        .as_array()
+        .expect("responses")
+        .iter()
+        .find(|fixture| fixture["name"] == name)
+        .unwrap_or_else(|| panic!("the snapshot records no {name} fixture"))["body"]
+        .clone()
+}
+
+/// A complete event object, the contract's web golden, with its own
+/// request id.
+pub fn event_object(request_id: &str) -> serde_json::Value {
+    let mut event = fixture_body("event_web");
+    event["request_id"] = request_id.into();
+    event
+}
+
+/// The event read body the happy-path tests read back.
 pub fn event_body(request_id: &str) -> String {
-    format!(
-        r#"{{"request_id":"{request_id}","visitor_id":"vis_1","occurred_at":"2026-09-18T08:00:00Z",
-            "state":"enriched","environment":"production","platform":"web","sdk_platform":"web",
-            "sdk_version":"1.0.0","ip_network":"203.0.113.0/24","suspect_score":12,
-            "suspect_level":"low","triggers":[],"has_document":false}}"#
-    )
+    serde_json::json!({
+        "event": event_object(request_id),
+        "has_document": false,
+        "consumed_at": null,
+        "document": null,
+    })
+    .to_string()
 }
 
 /// The `404 event_not_found` envelope, which is the only retryable failure.

@@ -46,7 +46,8 @@ scores how suspicious it is.
 
    let fingerly = Fingerly::new(std::env::var("FINGERLY_SECRET_KEY")?)?;
 
-   let event = fingerly.events().get(&request_id).await?;
+   let read = fingerly.events().get(&request_id).await?;
+   let event = read.event;
    let page = fingerly
        .events()
        .list(EventListParams::new().level(SuspectLevel::High).limit(50))
@@ -71,7 +72,7 @@ Full guide: [docs.fingerly.io/docs/sdks/rust](https://docs.fingerly.io/docs/sdks
 | I want to | Use | Read |
 | --- | --- | --- |
 | Read an event after the browser identified a visitor | `Fingerly` and `events().get` / `list` | [Read events](#read-events) |
-| Check a webhook delivery is genuine | `verify_webhook` and `WebhookVerifier` | [Verify webhooks](#verify-webhooks) |
+| Check a webhook delivery is genuine, then read it | `verify_webhook`, `WebhookVerifier` and `parse_webhook` | [Verify webhooks](#verify-webhooks) |
 | Read or set an iOS device's two DeviceCheck bits | `device_check().query` / `write` | [DeviceCheck bits on iOS](#devicecheck-bits-on-ios) |
 | Keep the browser SDK first-party, away from content blockers | `FingerlyProxy`, a `tower::Service` | [First-party proxy](#first-party-proxy-same-origin) |
 | See AI crawlers that never run the page's JavaScript | `AgentSightings`, a `tower::Layer` | [AI crawlers on your server](#ai-crawlers-on-your-server) |
@@ -139,7 +140,7 @@ describes.
 
 ```rust
 match fingerly.events().get(&request_id).await {
-    Ok(event) => { /* … */ }
+    Ok(read) => { /* read.event is the event object */ }
     Err(error) if error.is_event_pending() => {
         let wait = error.retry_after().unwrap_or(2); // seconds
         /* not recorded yet: try again after `wait`, or verify asynchronously */
@@ -161,11 +162,44 @@ neither needs a status-and-code check:
 | `error.is_event_pending()` (`ApiError::is_pending()`) | The request id was accepted but its event is not recorded yet. It is not a verdict. Try again after `error.retry_after()` seconds, or verify asynchronously, for example from a webhook. The SDK never retries on its own. |
 | `error.is_event_not_found()` (`ApiError::is_not_found()`) | The request id was never issued for this key's environment, or the event is past the 30-day retention. |
 
+### The event object
+
+`get` returns an `EventRead`: `event`, the event object, with `has_document`,
+`consumed_at` and `document` beside it. `list` returns an `EventList` of event
+objects in `rows`, with `page` and `page_size`. The identification webhooks
+carry the same `EventObject` (see [Verify webhooks](#verify-webhooks)).
+
+| Field | Type | What it holds |
+| --- | --- | --- |
+| `request_id`, `project_id`, `occurred_at` | `String` | The identification, its project, and when it happened (RFC 3339 in UTC) |
+| `environment` | `Environment` | The environment of the key that sent the report |
+| `origin`, `tag` | `Option<String>` | The page origin a browser sent, and your own reference |
+| `state`, `state_reason` | `EventState`, `Option<StateReason>` | `Enriched`, or `Unavailable` with the reason |
+| `page` | `Option<EventPage>` | `host` and `path` of the page the report came from |
+| `visitor` | `EventVisitor` | `id`, `kind`, `identifiable`, `is_new`, `confidence` (0 to 100), `first_seen_at`, `last_seen_at`, and `ai` for an AI agent |
+| `risk` | `Option<EventRisk>` | `score`, `level` and the `threshold` it was banded against |
+| `signals` | `Option<EventSignals>` | One field per signal group, each an `Option<EventSignalGroup>` |
+| `device` | `EventDevice` | `platform`, `kind`, `os`, and `agent` (`name`, `version`) |
+| `sdk` | `EventSdk` | The SDK's `platform` and `version`, and the `key_id` it used |
+| `network` | `Option<EventNetwork>` | `ip_network`, `asn` (`number`, `name`), `location` (`country_code`, `country_name`) and `anonymity` |
+| `velocity` | `Option<EventVelocity>` | Counts over `minutes_5`, `hours_1` and `hours_24` |
+
+Every key is always in the response. A key with no value is `null`, which
+reads as `None`, so `None` always means the server said there is no value; a
+response missing a key fails with `Error::Decode`. Each `None` has one
+meaning, written on its field: `risk` and `signals` are `None` on an unscored
+event, `network` when the request had no usable address, `velocity` when
+nothing was counted, `visitor.id` when `visitor.identifiable` is false, and
+`visitor.ai` unless `visitor.kind` is `VisitorKind::AiBot`.
+
+`EventObject::raw`, `EventRead::raw` and `EventList::raw` keep what arrived
+exactly, so a key the API adds later is reachable without an SDK upgrade.
+
 ### Unscored events
 
-`Event::suspect_score` is an `Option<i32>` because `None` means unscored, which
-must never be read as zero: a visitor about whom nothing fired scores 0, while
-a submission that was never enriched has no score at all. `score()` and
+`risk` is `None` when the event was not scored, which must never be read as a
+score of zero: a visitor about whom nothing fired scores 0, while a
+submission that was never enriched has no score at all. `score()` and
 `is_scored()` state that distinction at the call site.
 
 ```rust
@@ -175,28 +209,31 @@ let Some(score) = event.score() else {
 };
 ```
 
-`Event::raw` and `EventPage::raw` keep the response body exactly as it arrived,
-so a field the API adds later is reachable without an SDK upgrade.
+### Signal groups
 
-### Checks, visitor times and counts
-
-`Event::checks` says what each signal group's check answered, so "not found"
-reads apart from "not checked". Each group has a field of type
-`Option<Check>`: `result` is a `CheckResult` (`Found`, `NotFound`,
-`NotChecked`), `confidence` is set when found, `partial` when some of the
-group's checks could not run, and `reason` (a `CheckReason`) when not checked.
-A group the server left out is `None`; a group this build does not know yet
-lands in `Checks::other` under its key, and `checks.get(Signal::Vpn)` reads
-either. `checks` is `None` on an unscored event.
+`signals` says what each signal group found, so "not found" reads apart from
+"not checked". Each group has a field of type `Option<EventSignalGroup>`:
+`result` is a `CheckResult` (`Found`, `NotFound`, `NotChecked`), `confidence`
+is set when found, `partial` when some of the group's signals could not run,
+`reason` (a `CheckReason`) when not checked, and `fired` lists the signals
+that counted, each with its `signal`, `weight` and `confidence`. A group is
+`None` when the event did not record it, such as a group added after the
+event. A group this build does not know yet lands in `EventSignals::other`
+under its key; `signals.get(Signal::Vpn)` reads either, and
+`signals.found()` walks the groups that were found.
 
 ```rust
-use fingerly::{CheckReason, CheckResult};
+use fingerly::{CheckReason, CheckResult, Signal};
 
-if let Some(vpn) = event.checks.as_ref().and_then(|checks| checks.vpn.as_ref()) {
+if let Some(vpn) = event.signals.as_ref().and_then(|signals| signals.get(Signal::Vpn)) {
     match vpn.result {
-        CheckResult::Found => { /* a VPN was found */ }
+        CheckResult::Found => {
+            for fired in &vpn.fired {
+                println!("{} added {}", fired.signal, fired.weight);
+            }
+        }
         CheckResult::NotChecked if vpn.reason == Some(CheckReason::NotSupported) => {
-            /* this platform does not run the check yet */
+            /* this platform does not run the group */
         }
         // Not found does not prove absence, and new values may appear.
         _ => {}
@@ -204,26 +241,33 @@ if let Some(vpn) = event.checks.as_ref().and_then(|checks| checks.vpn.as_ref()) 
 }
 ```
 
-`Event::visitor` holds `first_seen_at` and, for a returning visitor,
-`last_seen_at` (RFC 3339 strings; with the `time` feature,
-`first_seen_at_time()` and `last_seen_at_time()` parse them).
-`Event::velocity` holds recent identification counts, `events` for this
-visitor and `ip_events` for this address, each with `minutes_5`, `hours_1` and
-`hours_24`. `distinct_networks` and `distinct_countries` have the same three
-windows and count the distinct networks (an IPv4 /24 or an IPv6 /40) and
-countries this visitor came from, this request's included. They are exact to
-the minute, while the hours windows of `events` and `ip_events` are bucketed
-and can reach a little further back. `distinct_networks` stops at 48, meaning
-48 or more, and can rarely be one low; `distinct_countries` stops at 16,
-meaning 16 or more. A dual-stack visitor that alternates between IPv4 and
-IPv6, or one behind a relay that rotates its exits, counts each network. Each
-of these is an `Option`, `None` when the server does not send it. Each trigger is one raw signal, with `group` naming the group it
-was scored under.
+`network.anonymity` is what the address is: `AnonymityNetwork::Tor`,
+`Relay`, `Vpn`, `Proxy`, `Hosting`, or `AnonymityNetwork::None` for an
+ordinary address. `signals` is what counted against the visitor under the
+project's weighting, so the two can differ: an address classified
+`AnonymityNetwork::Vpn` can still have `signals.vpn` not found.
+
+### Visitor times and counts
+
+`visitor.first_seen_at` and `visitor.last_seen_at` are RFC 3339 strings; with
+the `time` feature, `first_seen_at_time()` and `last_seen_at_time()` parse
+them, as `EventObject::occurred_at_time()` and `EventRead::consumed_at_time()`
+do theirs. `last_seen_at` is `None` on a first visit.
+
+`velocity` holds three windows, `minutes_5`, `hours_1` and `hours_24`, each
+with four counts: `events` for this visitor, `ip_events` for this address,
+and `distinct_networks` and `distinct_countries`, the distinct networks (an
+IPv4 /24 or an IPv6 /40) and countries this visitor came from, this request's
+included. `distinct_networks` stops at 48, meaning 48 or more, and
+`distinct_countries` at 16, meaning 16 or more. Each count is an
+`Option<u32>`, `None` when it was not counted: `events` and the distinct
+counts when the visitor was not identifiable, `ip_events` when there was no
+address.
 
 ### Read an event you just identified
 
 ```rust
-let event = fingerly.events().get(&request_id).await?;
+let read = fingerly.events().get(&request_id).await?;
 ```
 
 If the event is not recorded yet, the error has `is_event_pending()` and a
@@ -233,12 +277,9 @@ past retention.
 
 The archived `document` arrives moments after the event itself, so check
 `has_document` rather than assuming it is there, and call
-`event.parse_document()?` to decode it into `Option<EventDocument>` (including
+`read.parse_document()?` to decode it into `Option<EventDocument>` (including
 `Attestation` and `EventRiskReport`). When a submission is unidentifiable
-(`!event.is_identifiable()`, such as insufficient entropy, a genuine embedded
-WebView, or an unmatched high-risk Web payload), `event.visitor_id` is `""`;
-there are no `deferred_token`, `deferred_signals` or `supplements` fields in
-`v: 3`.
+(`!event.is_identifiable()`), `event.visitor.id` is `None`.
 
 Every closed set the API reports is an enum with a variant per value and an
 `Other(String)` variant that keeps a value this build does not know, so one
@@ -248,32 +289,33 @@ and every enum is `#[non_exhaustive]`:
 
 | Enum | Fields | Variants |
 | --- | --- | --- |
-| `Signal` | `EventTrigger::group` and the keys of `Checks` (groups), `EventTrigger::signal` and `EventRiskTrigger::signal` (raw detectors) | `Vpn`, `Bot`, `FingerprintSuppressed`, `AttestationFailed`, `VpnPublic`, ... (every group and detector) |
-| `SuspectLevel` | `Event::suspect_level`, `EventRiskReport::level`, `EventListParams::level` | `Low`, `Medium`, `High` |
-| `Confidence` | `EventTrigger::confidence`, `EventRiskTrigger::confidence`, `Check::confidence` | `Low`, `Medium`, `High` |
-| `CheckResult` | `Check::result` | `Found`, `NotFound`, `NotChecked` |
-| `CheckReason` | `Check::reason` | `NoHistory`, `Learning`, `NotInReport`, `NotSupported` |
+| `Signal` | the keys of `EventSignals` (groups), `EventFiredSignal::signal` and `EventRiskTrigger::signal` (signals) | `Vpn`, `Bot`, `FingerprintSuppressed`, `AttestationFailed`, `InstrumentationDetected`, `VpnPublic`, `Instrumentation`, ... (every group and signal) |
+| `SuspectLevel` | `EventRisk::level`, `EventRiskReport::level`, `EventListParams::level` | `Low`, `Medium`, `High` |
+| `Confidence` | `EventSignalGroup::confidence`, `EventFiredSignal::confidence`, `EventRiskTrigger::confidence` | `Low`, `Medium`, `High` |
+| `CheckResult` | `EventSignalGroup::result` | `Found`, `NotFound`, `NotChecked` |
+| `CheckReason` | `EventSignalGroup::reason` | `NoHistory`, `Learning`, `NotInReport`, `NotSupported` |
 | `AttestationState` | `Attestation::state` | `Attested`, `NotAttested`, `Failed` |
 | `AttestationStatus` | `Attestation::status` | `Verified`, `Indeterminate`, `Invalid`, `Absent`, `Unconfigured` |
 | `AttestSkippedReason` | `Attestation::attest_skipped` | `NotOffered`, `Unsupported`, `ChallengeUnavailable`, `KeyError`, `Timeout`, `Backoff`, `InstallUnavailable` |
-| `EventState` | `Event::state` | `Pending`, `Enriched`, `Unavailable` |
-| `AnonymityNetwork` | `Event::anonymity_network` | `Tor`, `Relay`, `Vpn`, `Proxy`, `Hosting` |
-| `Browser` | `Event::agent`, a `String` that names apps, crawlers, AI agents and tools too, so keep a default branch. Compare with `Browser::Chrome.as_str()` | `Brave`, `Chrome`, `DuckDuckGo`, `Edge`, `Firefox`, `Opera`, `Safari`, `SamsungInternet`, `TorBrowser`, `Vivaldi`, `YandexBrowser` |
-| `OperatingSystem` | `Event::os` | `Android`, `ChromeOs`, `Ios`, `Linux`, `MacOs`, `Windows` |
-| `DeviceKind` | `Event::device_kind` | `Desktop`, `Mobile`, `Tablet`, `Server` |
-| `SdkPlatform` | `Event::sdk_platform`, `EventDocumentSdk::platform` | `Web`, `Ios`, `Android`, `ReactNativeIos`, `ReactNativeAndroid`, `FlutterIos`, `FlutterAndroid`, `LynxIos`, `LynxAndroid` |
-| `VisitorKind` | `Event::visitor_kind`, `EventListParams::kind`, `AgentAnswer::visitor_kind` | `Human`, `AiBot`, `Automation`, `SearchCrawler`, and `Unknown` (only in an agent sightings answer: a request the server could not use) |
-| `AiAgentId` | `AiAgent::id`, `EventListParams::ai_agent` | `Gptbot`, `OaiSearchbot`, `ChatgptUser`, `ChatgptAgent`, `ClaudeAgent`, `ClaudeUser`, `ClaudeSearchbot`, `Claudebot`, `ClaudeWeb`, `AnthropicAi`, `GoogleAgent`, `GoogleNotebooklm`, `GeminiDeepResearch`, `GoogleCloudvertexbot`, `PerplexityUser`, `Perplexitybot`, `MetaExternalfetcher`, `MetaExternalagent`, `MetaWebindexer`, `AmznUser`, `AmznSearchbot`, `Amazonbot`, `MistralaiUser`, `Duckassistbot`, `Bytespider`, `Ccbot`, `Youbot`, `Diffbot`, `CohereAi`, `Timpibot`, `Omgili`, `Imagesiftbot`, `Ai2bot`, `Browserbase`, `AnchorBrowser` |
-| `AiProvider` | `AiAgent::provider`, `EventListParams::ai_provider` | `Openai`, `Anthropic`, `Google`, `Perplexity`, `Meta`, `Amazon`, `MistralAi`, `Duckduckgo`, `Bytedance`, `CommonCrawl`, `YouCom`, `Diffbot`, `Cohere`, `Timpi`, `WebzIo`, `Imagesift`, `AllenInstituteForAi`, `Browserbase`, `AnchorBrowser` |
-| `AiPurpose` | `AiAgent::purpose`, `EventListParams::ai_purpose` | `Training`, `Search`, `UserFetch`, `Agent` |
-| `AiRuntime` | `AiAgent::runtime` | `ProviderCloud`, `HostedBrowser`, `UserDevice` |
-| `AiVerificationMethod` | `AiVerification::method` | `Signature`, `IpList`, `ReverseDns`, `None` |
-| `AiVerificationResult` | `AiVerification::result` | `Pass`, `Fail`, `NotAttempted` |
-| `Environment` | `Event::environment` | `Production`, `Staging`, `Development` |
-| `RiskPlatform` | `Event::platform`, `EventRiskReport::platform` | `Web`, `Ios`, `Android` |
+| `EventState` | `EventObject::state` | `Enriched`, `Unavailable` |
+| `StateReason` | `EventObject::state_reason` | `NoIpDatabase`, `ClientAddressUnusable`, `IpDatabaseNotLoaded`, `IpDatabaseRecordUnreadable`, `NoEnricherConfigured`, `Unknown` |
+| `AnonymityNetwork` | `EventNetwork::anonymity` | `Tor`, `Relay`, `Vpn`, `Proxy`, `Hosting`, `None` |
+| `Browser` | `EventDeviceAgent::name`, a `String` that names apps, crawlers, AI agents and tools too, so keep a default branch. Compare with `Browser::Chrome.as_str()` | `Brave`, `Chrome`, `DuckDuckGo`, `Edge`, `Firefox`, `Opera`, `Safari`, `SamsungInternet`, `TorBrowser`, `Vivaldi`, `YandexBrowser` |
+| `OperatingSystem` | `EventDevice::os` | `Android`, `ChromeOs`, `Ios`, `Linux`, `MacOs`, `Windows` |
+| `DeviceKind` | `EventDevice::kind` | `Desktop`, `Mobile`, `Tablet`, `Server` |
+| `RiskPlatform` | `EventDevice::platform`, `EventRiskReport::platform` | `Web`, `Ios`, `Android` |
+| `SdkPlatform` | `EventSdk::platform`, `EventDocumentSdk::platform` | `Web`, `Ios`, `Android`, `ReactNativeIos`, `ReactNativeAndroid`, `FlutterIos`, `FlutterAndroid`, `LynxIos`, `LynxAndroid` |
+| `VisitorKind` | `EventVisitor::kind`, `EventListParams::kind`, `AgentAnswer::visitor_kind` | `Human`, `AiBot`, `Automation`, `SearchCrawler`, and `Unknown` (only in an agent sightings answer: a request the server could not use) |
+| `AiAgentId` | `EventAi::id`, `AiAgent::id`, `EventListParams::ai_agent` | `Gptbot`, `OaiSearchbot`, `ChatgptUser`, `ChatgptAgent`, `ClaudeAgent`, `ClaudeUser`, `ClaudeSearchbot`, `Claudebot`, `ClaudeWeb`, `AnthropicAi`, `GoogleAgent`, `GoogleNotebooklm`, `GeminiDeepResearch`, `GoogleCloudvertexbot`, `PerplexityUser`, `Perplexitybot`, `MetaExternalfetcher`, `MetaExternalagent`, `MetaWebindexer`, `AmznUser`, `AmznSearchbot`, `Amazonbot`, `MistralaiUser`, `Duckassistbot`, `Bytespider`, `Ccbot`, `Youbot`, `Diffbot`, `CohereAi`, `Timpibot`, `Omgili`, `Imagesiftbot`, `Ai2bot`, `Browserbase`, `AnchorBrowser` |
+| `AiProvider` | `EventAi::provider`, `AiAgent::provider`, `EventListParams::ai_provider` | `Openai`, `Anthropic`, `Google`, `Perplexity`, `Meta`, `Amazon`, `MistralAi`, `Duckduckgo`, `Bytedance`, `CommonCrawl`, `YouCom`, `Diffbot`, `Cohere`, `Timpi`, `WebzIo`, `Imagesift`, `AllenInstituteForAi`, `Browserbase`, `AnchorBrowser` |
+| `AiPurpose` | `EventAi::purpose`, `AiAgent::purpose`, `EventListParams::ai_purpose` | `Training`, `Search`, `UserFetch`, `Agent` |
+| `AiRuntime` | `EventAi::runtime`, `AiAgent::runtime` | `ProviderCloud`, `HostedBrowser`, `UserDevice` |
+| `AiVerificationMethod` | `EventAiVerification::method`, `AiVerification::method` | `Signature`, `IpList`, `ReverseDns`, `None` |
+| `AiVerificationResult` | `EventAiVerification::result`, `AiVerification::result` | `Pass`, `Fail`, `NotAttempted` |
+| `Environment` | `EventObject::environment` | `Production`, `Staging`, `Development` |
 | `RiskSource` | `EventRiskReport::source` | `Key`, `Organization`, `Default` |
-| `RefusalReason` | `reason` in the data of an `identification.refused` webhook | `ExpiredKey`, `RevokedKey`, `OriginNotAllowed`, `SecretKeyInApp`, `AppNotConfigured`, `AppNotAllowed`, `OrganizationSuspended`, `BillingBlocked`, `NoCredit`, `RateLimited` |
-| `RateLimitScope` | `ApiError::rate_limit_scope()`, a string, and `scope` in the data of an `identification.refused` webhook | `Key`, `Organization`, `OrganizationNonproduction`, `OrganizationReserve`, `ProjectShare`, `Address`, `Daily` |
+| `RefusalReason` | `Refusal::reason` | `ExpiredKey`, `RevokedKey`, `OriginNotAllowed`, `SecretKeyInApp`, `AppNotConfigured`, `AppNotAllowed`, `OrganizationSuspended`, `BillingBlocked`, `NoCredit`, `RateLimited` |
+| `RateLimitScope` | `ApiError::rate_limit_scope()`, a string, and `Refusal::scope` | `Key`, `Organization`, `OrganizationNonproduction`, `OrganizationReserve`, `ProjectShare`, `Address`, `Daily` |
 | `BillingStatus` | `previous_status` and `current_status` in the data of a `billing.status_changed` webhook | `Free`, `Active`, `PastDue`, `Blocked` |
 | `VerifyReason` | `Verification::reason` | `Ok`, `NotFound`, `TooOld`, `TagMismatch`, `Unidentifiable`, `Unscored`, `AlreadyConsumed` |
 | `WebhookEventType` | `WebhookEvent::event_type` | `IdentificationCompleted`, `IdentificationRefused`, `VisitorSuspect`, `BillingStatusChanged`, `UsageDailySettled`, `Test` |
@@ -283,17 +325,14 @@ A native `Attestation` also carries `attest_skipped` (the app's reason for
 sending no proof) and `downgrade` (the report named an install an attested
 device owns).
 
-`Event::project_id` names the Fingerly project the event belongs to, as a UUID
-string. It is `None` when the server is older than projects.
-
-`Event::visitor_kind` says what sort of client made the request. When it is
-`VisitorKind::AiBot`, `Event::ai` is an `AiAgent` naming the agent: `id` and
+`visitor.kind` says what sort of client made the request. When it is
+`VisitorKind::AiBot`, `visitor.ai` is an `EventAi` naming the agent: `id` and
 `provider` (fixed identifiers, such as `AiAgentId::ChatgptAgent` and
-`AiProvider::Openai`, present when `declared` is true), `name` and
+`AiProvider::Openai`, `None` when `declared` is false), `name` and
 `provider_name` (display text, such as `ChatGPT agent` and `OpenAI`),
 `purpose`, `runtime`, `declared`, and `verification` with its `method` and
 `result`. On every other event `ai` is `None`. Code compares `id` and
-`provider`, never `name`, `provider_name` or `Event::agent`, which can change.
+`provider`, never `name`, `provider_name` or `device.agent`, which can change.
 `id` names a claim, so a decision to let an agent in also checks that
 `verification.result` is `AiVerificationResult::Pass`.
 The result is `AiVerificationResult::Pass` (confirmed to come from
@@ -311,7 +350,7 @@ SDK produce events, so a crawler that does not run JavaScript never appears.
 ```rust
 use fingerly::{AiAgentId, AiVerificationResult, EventListParams, VisitorKind};
 
-let page = fingerly
+let list = fingerly
     .events()
     .list(
         EventListParams::new()
@@ -319,8 +358,8 @@ let page = fingerly
             .ai_agent(AiAgentId::ChatgptAgent),
     )
     .await?;
-for event in &page.rows {
-    if let Some(ai) = &event.ai {
+for event in &list.rows {
+    if let Some(ai) = &event.visitor.ai {
         if ai.id == Some(AiAgentId::ChatgptAgent)
             && ai.verification.result == AiVerificationResult::Pass
         {
@@ -351,18 +390,18 @@ checks in order, stopping at the first that fails. It returns a
 3. `tag_mismatch`: a `tag` was given and the event's tag is not exactly that.
    Without a `tag` this check is skipped; an empty `tag` is refused with
    `Error::Config`.
-4. `unidentifiable`: the event has no visitor ID.
-5. `unscored`: the event has no suspect score.
+4. `unidentifiable`: the event's `visitor.identifiable` is false.
+5. `unscored`: the event's `risk` is `None`.
 6. `already_consumed`: the event was consumed before.
 
 Consuming comes last and happens only when every other check passes, so one
 event backs one decision: the first `verify` consumes it, and any later one
 answers `already_consumed`. Pass `.consume(false)` to check without consuming.
 When everything passes, `ok` is `true`, `reason` is `VerifyReason::Ok` and
-`reason_str()` is `""`. `event` holds the event read, and is `None` only for
-`not_found`.
+`reason_str()` is `""`. `event` holds the event object read, and is `None`
+only for `not_found`.
 
-`verify` never judges the score, the level or the triggers: that policy stays
+`verify` never judges the score, the level or the signals: that policy stays
 with you, on the event it returns. Any other failure is returned as an error,
 including `event_pending`, which is not a verdict.
 
@@ -396,11 +435,13 @@ async fn verify(fingerly: &Fingerly, request_id: &str, tag: &str) -> Result<Verd
     let Some(event) = verification.event else {
         return Ok(Verdict::Refuse);
     };
-    // Your score policy.
-    if event.suspect_level == Some(SuspectLevel::High) {
+    // Your score policy. `verify` already refused an unscored event.
+    if event.risk.as_ref().is_some_and(|risk| risk.level == SuspectLevel::High) {
         return Ok(Verdict::Refuse);
     }
-    if event.triggers.iter().any(|t| t.group == Some(Signal::AttestationFailed)) {
+    let signals = event.signals.as_ref();
+    let attestation_failed = signals.and_then(|signals| signals.get(Signal::AttestationFailed));
+    if attestation_failed.is_some_and(|group| group.is_found()) {
         return Ok(Verdict::Refuse);
     }
     Ok(Verdict::Allow)
@@ -500,18 +541,45 @@ before decoding them: re-serialising them changes the digest.
 | Malformed or missing input | a `false` result, never a panic |
 | Deduplication | verification proves authenticity and freshness only; persist processed `WebhookEvent::id` values as well |
 
-`WebhookEvent` decodes the envelope every delivery shares and leaves `data`
-raw, so a new event type needs no SDK upgrade. Match `event_type` on the
-`WebhookEventType` variants, such as `WebhookEventType::IdentificationCompleted`.
-`identification.completed` and
-`visitor.suspect` carry `data.project_id`; `identification.refused` carries it
-only when the refused request named a known key.
+Once the body verifies, `parse_webhook(&body)?` decodes it into a
+`WebhookEvent`: the envelope every delivery shares (`id`, `event_type`,
+`version`, `organization_id`, `environment`, `created_at`) and `data`, a
+`WebhookData` decoded by type:
 
-Webhook verification needs neither an HTTP stack nor an async runtime, so
+| `event_type` | `data` |
+| --- | --- |
+| `WebhookEventType::IdentificationCompleted`, `WebhookEventType::VisitorSuspect` | `WebhookData::Event`, the same `EventObject` the event read answers |
+| `WebhookEventType::IdentificationRefused` | `WebhookData::Refusal`, a `Refusal`: `request_id`, `sdk_key_id`, `project_id` (`None` when the request named no key that exists), `reason`, `status`, `retry_after_seconds`, `scope` and `suppressed` |
+| any other type | `WebhookData::Other`, the raw JSON, so a new event type needs no SDK upgrade |
+
+For an event at `SuspectLevel::High`, Fingerly sends both
+`identification.completed` and `visitor.suspect` with the same `data`, so
+subscribe an endpoint to only one of the two.
+
+```rust
+use fingerly::{parse_webhook, verify_webhook, SuspectLevel, WebhookData};
+
+if !verify_webhook(&secret, &body, timestamp, signature) {
+    return refuse();
+}
+let delivery = parse_webhook(&body)?;
+match &delivery.data {
+    WebhookData::Event(event) => {
+        if event.risk.as_ref().is_some_and(|risk| risk.level == SuspectLevel::High) {
+            /* review event.visitor.id */
+        }
+    }
+    WebhookData::Refusal(refusal) => println!("refused: {}", refusal.reason),
+    _ => {}
+}
+```
+
+Webhook verification and parsing need neither an HTTP stack nor an async
+runtime, so
 `default-features = false` leaves a build that pulls in neither:
 
 ```toml
-fingerly = { version = "0.9", default-features = false }
+fingerly = { version = "1", default-features = false }
 ```
 
 ## First-party proxy (same-origin)
@@ -529,7 +597,7 @@ serves through `hyper_util`:
 
 ```toml
 [dependencies]
-fingerly = "0.9"
+fingerly = "1"
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 ```
@@ -615,7 +683,7 @@ its body read yourself, because `timeout` only starts once `handle` is called.
 | No origin and no platform | `400` (`missing_origin`), rejected locally. `x-fingerly-origin` is never synthesized from `Host`, `Referer` or the request URL. |
 | Body size | Bodies over 1 MiB get `413`. |
 | Forwarded upstream | Alongside verified proxy metadata (`x-fingerly-host` included), only `content-type`, `x-api-key`, `user-agent`, `idempotency-key`, `sec-fetch-*`, `sec-ch-ua-*` and `signature`, `signature-input` and `signature-agent` (each dropped when over 4096 bytes). Customer cookies and authorization headers never are. |
-| Proxy identity | The proxy reports itself upstream as `rust/0.9.0`, which the dashboard shows per proxy. |
+| Proxy identity | The proxy reports itself upstream as `rust/1.0.0`, which the dashboard shows per proxy. |
 | Relayed back | Only `Content-Type`, `X-Request-Id`, `RateLimit-Limit`, `RateLimit-Remaining` and `Retry-After`, plus `Cache-Control: no-store`, so nothing on the response names Fingerly. |
 | Deadline | One deadline, `timeout` (5 seconds by default), covers reading the browser's body and the whole upstream exchange, so a trickling answer cannot stretch it. |
 | Deadline passes during the upstream call | `504` |
@@ -853,6 +921,7 @@ on 1.88 and on stable.
 cargo fmt --all --check
 cargo clippy --all-features --all-targets -- -D warnings
 cargo test --all-features
+cargo +1.88 test --locked --all-features   # the supported floor
 cargo run --example sync_contract     # refresh the vendored contract snapshot
 ```
 
@@ -871,9 +940,10 @@ bump from silently raising it.
 
 `client.rs` holds `Fingerly` and its builder. `transport.rs` performs
 authenticated requests and maps failures to `Error::Api`. `events.rs` owns the
-event reads, the list filters, consuming and verifying; `models.rs` owns the types
-they decode into. `webhooks.rs` verifies signatures and needs nothing else in
-the crate. `proxy.rs` is the same-origin service. `agents.rs` is the agent sightings
+event reads, the list filters, consuming and verifying. `event_object.rs` owns
+the event object, the event read and list, and the refusal; `models.rs` owns the
+archived document's typed view and the agent sightings types. `webhooks.rs`
+verifies signatures and parses deliveries, and needs no HTTP stack. `proxy.rs` is the same-origin service. `agents.rs` is the agent sightings
 call and `sightings.rs` the component and layer built on it: the cache key,
 the answer cache, the buffer and the background flusher. `config.rs` validates every
 caller-supplied option: keys, origins, API versions, proxy paths and durations,

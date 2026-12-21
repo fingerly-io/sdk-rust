@@ -4,9 +4,9 @@
 use fingerly::{
     AiAgentId, AiProvider, AiPurpose, AiRuntime, AiVerificationMethod, AiVerificationResult,
     AnonymityNetwork, AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus,
-    Browser, CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventState,
-    EventTrigger, OperatingSystem, RateLimitScope, RefusalReason, RiskPlatform, RiskSource,
-    SdkPlatform, Signal, SuspectLevel, VisitorKind, WebhookEnvironment, WebhookEvent,
+    Browser, CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventFiredSignal,
+    EventState, OperatingSystem, RateLimitScope, RefusalReason, RiskPlatform, RiskSource,
+    SdkPlatform, Signal, StateReason, SuspectLevel, VisitorKind, WebhookEnvironment,
     WebhookEventType,
 };
 
@@ -54,7 +54,7 @@ fn signal_wire_values() {
             "cloned_app",
             "device_farm",
             "mitm_attack",
-            "frida_detected",
+            "instrumentation_detected",
             "browser_tampering",
             "fingerprint_suppressed",
             "identity_obfuscated",
@@ -101,7 +101,7 @@ fn signal_wire_values() {
             "repeated_reinstall",
             "device_activity_high",
             "device_activity_very_high",
-            "frida",
+            "instrumentation",
             "tampering",
             "antidetect_browser",
             "automation",
@@ -154,10 +154,21 @@ fn other_wire_values() {
             "install_unavailable",
         ],
     );
-    assert_wire(EventState::KNOWN, &["pending", "enriched", "unavailable"]);
+    assert_wire(EventState::KNOWN, &["enriched", "unavailable"]);
+    assert_wire(
+        StateReason::KNOWN,
+        &[
+            "no-ip-database",
+            "client-address-unusable",
+            "ip-database-not-loaded",
+            "ip-database-record-unreadable",
+            "no-enricher-configured",
+            "unknown",
+        ],
+    );
     assert_wire(
         AnonymityNetwork::KNOWN,
-        &["tor", "relay", "vpn", "proxy", "hosting"],
+        &["tor", "relay", "vpn", "proxy", "hosting", "none"],
     );
     assert_wire(
         Environment::KNOWN,
@@ -336,7 +347,7 @@ fn other_wire_values() {
 /// serializes back unchanged.
 #[test]
 fn unknown_values_are_kept() {
-    let trigger: EventTrigger = serde_json::from_str(
+    let trigger: EventFiredSignal = serde_json::from_str(
         r#"{"signal":"signal_from_the_future","weight":1,"confidence":"certain"}"#,
     )
     .unwrap();
@@ -354,8 +365,9 @@ fn unknown_values_are_kept() {
     assert_eq!(json["signal"], "signal_from_the_future");
     assert_eq!(json["confidence"], "certain");
 
-    let known: EventTrigger =
-        serde_json::from_str(r#"{"signal":"fingerprint_suppressed","weight":5}"#).unwrap();
+    let known: EventFiredSignal =
+        serde_json::from_str(r#"{"signal":"fingerprint_suppressed","weight":5,"confidence":null}"#)
+            .unwrap();
     assert_eq!(known.signal, Signal::FingerprintSuppressed);
     assert!(known.signal.is_known());
     assert_eq!(known.signal.to_string(), "fingerprint_suppressed");
@@ -363,16 +375,11 @@ fn unknown_values_are_kept() {
 
 #[test]
 fn webhook_envelope_decodes_into_enums() {
-    let event: WebhookEvent = serde_json::from_str(
-        r#"{"id":"1","type":"visitor.suspect","version":1,"environment":"test"}"#,
+    let delivery = fingerly::parse_webhook(
+        br#"{"id":"1","type":"webhook.test","version":1,"organization_id":"org_1",
+            "environment":"test","created_at":"2026-09-18T08:00:00Z","data":{}}"#,
     )
     .unwrap();
-    assert_eq!(event.event_type, WebhookEventType::VisitorSuspect);
-    assert_eq!(event.environment, WebhookEnvironment::Test);
-
-    let missing: WebhookEvent =
-        serde_json::from_str(r#"{"id":"1","type":"webhook.test"}"#).unwrap();
-    assert_eq!(missing.event_type, WebhookEventType::Test);
-    assert_eq!(missing.environment, WebhookEnvironment::default());
-    assert_eq!(missing.environment.as_str(), "");
+    assert_eq!(delivery.event_type, WebhookEventType::Test);
+    assert_eq!(delivery.environment, WebhookEnvironment::Test);
 }

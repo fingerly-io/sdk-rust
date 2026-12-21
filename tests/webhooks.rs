@@ -4,8 +4,11 @@ mod common;
 
 use std::time::Duration;
 
-use common::WEBHOOK_SECRET;
-use fingerly::{verify_webhook, WebhookEvent, WebhookVerifier};
+use common::{fixture_body, WEBHOOK_SECRET};
+use fingerly::{
+    parse_webhook, verify_webhook, Error, RateLimitScope, RefusalReason, WebhookData,
+    WebhookEnvironment, WebhookEventType, WebhookVerifier,
+};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
@@ -187,23 +190,69 @@ fn the_free_function_verifies_a_fresh_delivery() {
     ));
 }
 
-/// The envelope decodes, and `data` stays raw so a new event type needs no SDK
-/// upgrade.
+/// The envelope decodes, and `data` follows the type: the event object for
+/// the identification webhooks, the refusal for a refused request, and raw
+/// JSON for any other type, so a new event type needs no SDK upgrade.
 #[test]
 fn decodes_the_delivery_envelope() {
-    let event: WebhookEvent = serde_json::from_str(
-        r#"{"id":"evt_1","type":"identification.completed","version":1,
-            "organization_id":"org_1","environment":"production",
+    for name in ["webhook_completed", "webhook_suspect"] {
+        let body = fixture_body(name);
+        let delivery = parse_webhook(body.to_string().as_bytes()).unwrap();
+        assert_eq!(delivery.version, 1, "{name}");
+        assert_eq!(delivery.id, body["id"], "{name}");
+        assert_eq!(delivery.raw, body, "{name}");
+        let event = delivery.data.event().expect("an event object");
+        assert_eq!(event.request_id, body["data"]["request_id"], "{name}");
+        assert_eq!(event.raw, body["data"], "{name}");
+        assert!(delivery.data.refusal().is_none());
+    }
+
+    let body = fixture_body("webhook_refused");
+    let delivery = parse_webhook(body.to_string().as_bytes()).unwrap();
+    assert_eq!(delivery.event_type, WebhookEventType::IdentificationRefused);
+    let WebhookData::Refusal(refusal) = &delivery.data else {
+        panic!("a refusal, got {:?}", delivery.data);
+    };
+    assert_eq!(refusal.reason, RefusalReason::RateLimited);
+    assert_eq!(refusal.scope, Some(RateLimitScope::Key));
+    assert_eq!(refusal.status, 429);
+    assert_eq!(refusal.retry_after_seconds, Some(1));
+    assert_eq!(refusal.suppressed, 2);
+    assert_eq!(
+        refusal.project_id.as_deref(),
+        body["data"]["project_id"].as_str()
+    );
+
+    let delivery = parse_webhook(
+        br#"{"id":"evt_1","type":"type.from_the_future","version":1,
+            "organization_id":"org_1","environment":"live",
             "created_at":"2026-09-18T08:00:00Z",
             "data":{"request_id":"req_1","invented_later":true}}"#,
     )
     .unwrap();
+    assert_eq!(delivery.event_type, "type.from_the_future");
+    assert_eq!(delivery.environment, WebhookEnvironment::Live);
+    let WebhookData::Other(data) = &delivery.data else {
+        panic!("raw data, got {:?}", delivery.data);
+    };
+    assert_eq!(data["invented_later"], true);
+}
 
-    assert_eq!(event.id, "evt_1");
-    assert_eq!(event.event_type, "identification.completed");
-    assert_eq!(event.version, 1);
-    assert_eq!(event.data["request_id"], "req_1");
-    assert_eq!(event.data["invented_later"], true);
+/// A body that is not a delivery, or whose data is not the shape its type
+/// names, is a decode error.
+#[test]
+fn refuses_a_delivery_it_cannot_read() {
+    let mut body = fixture_body("webhook_completed");
+    body["data"].as_object_mut().unwrap().remove("visitor");
+    let error = parse_webhook(body.to_string().as_bytes()).unwrap_err();
+    assert!(matches!(error, Error::Decode { .. }), "{error:?}");
+    assert!(error.to_string().contains("visitor"), "{error}");
+
+    let mut body = fixture_body("webhook_refused");
+    body.as_object_mut().unwrap().remove("created_at");
+    assert!(parse_webhook(body.to_string().as_bytes()).is_err());
+
+    assert!(parse_webhook(b"not json").is_err());
 }
 
 /// Only the first 32 candidates are checked, so a header stuffed with

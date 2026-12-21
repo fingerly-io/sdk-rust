@@ -4,7 +4,10 @@ mod common;
 
 use std::time::Duration;
 
-use common::{event_body, not_found_body, pending_body, Canned, TestServer, SECRET_KEY};
+use common::{
+    event_body, event_object, fixture_body, not_found_body, pending_body, Canned, TestServer,
+    SECRET_KEY,
+};
 use fingerly::{
     AiAgentId, AiProvider, AiPurpose, Error, EventListParams, Fingerly, SuspectLevel, VisitorKind,
 };
@@ -20,13 +23,19 @@ fn client(server: &TestServer) -> Fingerly {
 #[tokio::test]
 async fn reads_one_event() {
     let server = TestServer::always(Canned::json(200, event_body("req_1"))).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
+    let read = client(&server).events().get("req_1").await.unwrap();
 
+    assert!(!read.has_document);
+    assert_eq!(read.consumed_at, None);
+    assert!(read.document.is_none());
+    let event = read.event;
     assert_eq!(event.request_id, "req_1");
-    assert_eq!(event.visitor_id, "vis_1");
+    assert_eq!(event.visitor.id.as_deref(), Some("X9pL2mRc7KvT4bQw8NdF"));
+    assert!(event.is_identifiable());
     assert_eq!(event.score(), Some(12));
     assert!(event.is_scored());
-    assert_eq!(event.suspect_level, Some(SuspectLevel::Low));
+    assert_eq!(event.risk.unwrap().level, SuspectLevel::Low);
+    assert_eq!(event.project_id, "01a0a7f2-8b61-7d05-a3c9-1e4f7a2b6c80");
 }
 
 /// A request id is part of a URL path, so it is escaped rather than trusted to
@@ -61,65 +70,84 @@ async fn refuses_a_request_id_that_would_leave_the_event_path() {
 /// `None` means unscored and must never be read as zero.
 #[tokio::test]
 async fn an_unscored_event_is_not_a_zero() {
-    let server = TestServer::always(Canned::json(
-        200,
-        r#"{"request_id":"req_1","visitor_id":"vis_1","occurred_at":"2026-09-18T08:00:00Z",
-            "state":"unavailable","environment":"production","platform":"web","sdk_platform":"web",
-            "sdk_version":"1.0.0","ip_network":"203.0.113.0/24","suspect_score":null,
-            "triggers":[],"has_document":false}"#,
-    ))
-    .await;
+    let body = serde_json::json!({
+        "event": fixture_body("event_unscored"),
+        "has_document": false,
+        "consumed_at": null,
+        "document": null,
+    });
+    let server = TestServer::always(Canned::json(200, body.to_string())).await;
 
-    let event = client(&server).events().get("req_1").await.unwrap();
+    let event = client(&server).events().get("req_1").await.unwrap().event;
     assert_eq!(event.score(), None);
     assert!(!event.is_scored());
-    assert_eq!(event.suspect_level, None);
+    assert!(event.risk.is_none() && event.signals.is_none());
 }
 
-/// The project an event belongs to is exposed when the server sends it.
+/// Every key is always present; a body without one is not an event object,
+/// and reads as a decode error rather than as "no value".
 #[tokio::test]
-async fn exposes_the_project_an_event_belongs_to() {
-    let server = TestServer::always(Canned::json(
-        200,
-        r#"{"request_id":"req_1","visitor_id":"vis_1","occurred_at":"2026-09-18T08:00:00Z",
-            "state":"enriched","environment":"production","platform":"web","sdk_platform":"web",
-            "sdk_version":"1.0.0","ip_network":"203.0.113.0/24","suspect_score":3,
-            "project_id":"0199a963-e400-7000-8000-0000000000a1",
-            "triggers":[],"has_document":false}"#,
-    ))
-    .await;
-
-    let event = client(&server).events().get("req_1").await.unwrap();
-    assert_eq!(
-        event.project_id.as_deref(),
-        Some("0199a963-e400-7000-8000-0000000000a1")
-    );
+async fn a_missing_key_is_a_decode_error() {
+    for key in [
+        "tag",
+        "risk",
+        "signals",
+        "network",
+        "velocity",
+        "state_reason",
+    ] {
+        let mut body: serde_json::Value = serde_json::from_str(&event_body("req_1")).unwrap();
+        body["event"].as_object_mut().unwrap().remove(key);
+        let server = TestServer::always(Canned::json(200, body.to_string())).await;
+        let error = client(&server).events().get("req_1").await.unwrap_err();
+        assert!(matches!(error, Error::Decode { .. }), "{key}: {error:?}");
+        assert!(error.to_string().contains(key), "{key}: {error}");
+    }
+    let mut body: serde_json::Value = serde_json::from_str(&event_body("req_1")).unwrap();
+    body.as_object_mut().unwrap().remove("consumed_at");
+    let server = TestServer::always(Canned::json(200, body.to_string())).await;
+    let error = client(&server).events().get("req_1").await.unwrap_err();
+    assert!(matches!(error, Error::Decode { .. }), "{error:?}");
 }
 
-/// An older server sends no `project_id`; the event still decodes.
-#[tokio::test]
-async fn an_event_without_a_project_still_decodes() {
-    let server = TestServer::always(Canned::json(200, event_body("req_1"))).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
-
-    assert_eq!(event.request_id, "req_1");
-    assert_eq!(event.project_id, None);
-}
-
-/// A field the API adds after this build shipped is still reachable.
+/// A key the API adds after this build shipped is still reachable, on the
+/// read and on the event object.
 #[tokio::test]
 async fn keeps_the_response_body_as_it_arrived() {
-    let server = TestServer::always(Canned::json(
-        200,
-        r#"{"request_id":"req_1","visitor_id":"vis_1","occurred_at":"2026-09-18T08:00:00Z",
-            "state":"enriched","environment":"production","platform":"web","sdk_platform":"web",
-            "sdk_version":"1.0.0","ip_network":"203.0.113.0/24","suspect_score":3,
-            "triggers":[],"has_document":false,"invented_later":"still here"}"#,
-    ))
-    .await;
+    let mut body: serde_json::Value = serde_json::from_str(&event_body("req_1")).unwrap();
+    body["invented_later"] = "still here".into();
+    body["event"]["also_later"] = "here too".into();
+    let server = TestServer::always(Canned::json(200, body.to_string())).await;
 
-    let event = client(&server).events().get("req_1").await.unwrap();
-    assert_eq!(event.raw["invented_later"], "still here");
+    let read = client(&server).events().get("req_1").await.unwrap();
+    assert_eq!(read.raw["invented_later"], "still here");
+    assert_eq!(read.event.raw["also_later"], "here too");
+    assert_eq!(read.event.raw, body["event"]);
+}
+
+/// A list decodes every row into an event object.
+#[tokio::test]
+async fn lists_event_objects() {
+    let body = serde_json::json!({
+        "rows": [event_object("req_1"), event_object("req_2")],
+        "page": 1,
+        "page_size": 50,
+    });
+    let server = TestServer::always(Canned::json(200, body.to_string())).await;
+    let list = client(&server)
+        .events()
+        .list(EventListParams::new())
+        .await
+        .unwrap();
+
+    let ids: Vec<&str> = list
+        .rows
+        .iter()
+        .map(|row| row.request_id.as_str())
+        .collect();
+    assert_eq!(ids, ["req_1", "req_2"]);
+    assert_eq!(list.rows[1].raw, body["rows"][1]);
+    assert_eq!((list.page, list.page_size), (1, 50));
 }
 
 #[tokio::test]
@@ -144,10 +172,8 @@ async fn sends_no_query_when_nothing_is_filtered() {
 async fn sends_only_the_filters_that_were_set() {
     let server = TestServer::always(Canned::json(
         200,
-        format!(
-            r#"{{"rows":[{}],"page":2,"page_size":25}}"#,
-            event_body("req_1")
-        ),
+        serde_json::json!({"rows": [event_object("req_1")], "page": 2, "page_size": 25})
+            .to_string(),
     ))
     .await;
 
@@ -326,10 +352,15 @@ async fn parses_the_event_timestamp_on_request() {
     use time::macros::datetime;
 
     let server = TestServer::always(Canned::json(200, event_body("req_1"))).await;
-    let event = client(&server).events().get("req_1").await.unwrap();
+    let read = client(&server).events().get("req_1").await.unwrap();
 
     assert_eq!(
-        event.occurred_at_time().unwrap(),
-        datetime!(2026-09-18 08:00:00 UTC)
+        read.event.occurred_at_time().unwrap(),
+        datetime!(2026-09-16 09:41:12.482 UTC)
     );
+    assert_eq!(
+        read.event.visitor.last_seen_at_time().unwrap(),
+        Some(datetime!(2026-09-16 09:39:58.731 UTC))
+    );
+    assert_eq!(read.consumed_at_time().unwrap(), None);
 }

@@ -6,7 +6,8 @@
 //! use fingerly::Fingerly;
 //!
 //! let fingerly = Fingerly::new(std::env::var("FINGERLY_SECRET_KEY").unwrap())?;
-//! let event = fingerly.events().get("req_…").await?;
+//! let read = fingerly.events().get("req_…").await?;
+//! println!("visitor {:?}, score {:?}", read.event.visitor.id, read.event.score());
 //! # Ok(())
 //! # }
 //! ```
@@ -30,9 +31,9 @@
 //! | `native-tls` | no | TLS through the platform's own stack instead. |
 //! | `time` | no | [`OffsetDateTime`](time::OffsetDateTime) accessors for timestamps. |
 //!
-//! [`verify_webhook`] needs neither an HTTP stack nor an async runtime, so
-//! `default-features = false` leaves a webhook-only build that pulls in
-//! neither.
+//! [`verify_webhook`] and [`parse_webhook`] need neither an HTTP stack nor an
+//! async runtime, so `default-features = false` leaves a webhook-only build
+//! that pulls in neither.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![forbid(unsafe_code)]
@@ -48,6 +49,7 @@ mod config;
 mod device_check;
 mod enums;
 mod errors;
+mod event_object;
 #[cfg(feature = "client")]
 mod events;
 mod models;
@@ -95,16 +97,21 @@ pub use crate::enums::{
     AnonymityNetwork, AttestSkippedReason, AttestationState, AttestationStatus, BillingStatus,
     Browser, CheckReason, CheckResult, Confidence, DeviceKind, Environment, EventState,
     OperatingSystem, RateLimitScope, RefusalReason, RiskPlatform, RiskSource, SdkPlatform, Signal,
-    SuspectLevel, VisitorKind, WebhookEnvironment, WebhookEventType,
+    StateReason, SuspectLevel, VisitorKind, WebhookEnvironment, WebhookEventType,
 };
 pub use crate::errors::{ApiError, Error, Result};
+pub use crate::event_object::{
+    EventAi, EventAiVerification, EventAsn, EventDevice, EventDeviceAgent, EventFiredSignal,
+    EventList, EventLocation, EventNetwork, EventObject, EventPage, EventRead, EventRisk, EventSdk,
+    EventSignalGroup, EventSignals, EventVelocity, EventVelocityWindow, EventVisitor, Refusal,
+};
 pub use crate::models::{
-    AgentAnswer, AgentAnswers, AgentSighting, AiAgent, AiVerification, Attestation, Check, Checks,
-    Event, EventDocument, EventDocumentSdk, EventPage, EventRiskReport, EventRiskTrigger,
-    EventTrigger, Velocity, VelocityWindow, VisitorTimes,
+    AgentAnswer, AgentAnswers, AgentSighting, AiAgent, AiVerification, Attestation, EventDocument,
+    EventDocumentSdk, EventRiskReport, EventRiskTrigger,
 };
 pub use crate::webhooks::{
-    verify_webhook, WebhookEvent, WebhookVerifier, DEFAULT_WEBHOOK_TOLERANCE,
+    parse_webhook, verify_webhook, WebhookData, WebhookEvent, WebhookVerifier,
+    DEFAULT_WEBHOOK_TOLERANCE,
 };
 
 /// The SDK version, reported to the API on every request.
